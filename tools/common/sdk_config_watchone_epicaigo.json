@@ -1,0 +1,25 @@
+{
+  "build_dir":       "out/build/watchone_evb_epicaigo",
+  "sdk_target_path": "out/build/watchone_evb_epicaigo/sdk",
+  "board":           "WATCHONE",
+  "custom_product":  "EPICAIGO_WATCH",
+
+  "opensource_components": [
+    {
+      "type": "algo",
+      "src_rel": "libsensoralg/custom/epicaigo/fall_detection"
+    },
+    {
+      "type": "algo",
+      "src_rel": "libsensoralg/custom/epicaigo/twotap"
+    },
+    {
+      "type": "rpc",
+      "src_rel": "rpc/custom"
+    },
+    {
+      "type": "sensor_drv",
+      "src_rel": "sensor_drv/msensor/qmc6308"
+    }
+  ]
+}

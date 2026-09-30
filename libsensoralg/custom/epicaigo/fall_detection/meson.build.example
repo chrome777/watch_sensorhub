@@ -1,0 +1,33 @@
+c = meson.get_compiler('c')
+fall_detection_epicaigo_ss = files(
+  'src/sensor_fall_detection_api.c'
+)
+
+fall_detection_epicaigo_internal_inc = include_directories(
+  '../include',
+)
+
+libplatform_epicaigo = meson.get_compiler('c').find_library(
+  'platform_epicaigo',
+  dirs : meson.project_source_root() + '/sdk/libs'
+)
+
+libfall_detection = meson.get_compiler('c').find_library(
+  'fall_detection',
+  dirs : meson.current_source_dir() + '/lib'
+)
+
+fall_detection_epicaigo_lib = static_library(
+  'fall_detection_epicaigo',
+  fall_detection_epicaigo_ss,
+  include_directories: [fall_detection_epicaigo_internal_inc],
+  dependencies: [config_dep, libplatform_epicaigo, libfall_detection]
+)
+
+fall_detection_epicaigo_dep = declare_dependency(
+  link_with: fall_detection_epicaigo_lib,
+  include_directories: [fall_detection_epicaigo_internal_inc],
+  dependencies: [libplatform_epicaigo]
+)
+
+combined_dependencies += [fall_detection_epicaigo_dep]

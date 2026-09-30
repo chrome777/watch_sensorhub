@@ -1,0 +1,1932 @@
+From 69c38005b11a1b1a226cc9c0c34360d9564d7cdd Mon Sep 17 00:00:00 2001
+From: zhonghuiwu <zhonghuiwu@asrmicro.com>
+Date: Wed, 9 Sep 2026 11:34:12 +0800
+Subject: [PATCH 1/4] tools/common/generate_sdk.py: Support multi sdk config
+
+Change-Id: Ie93e6b5196259c004bc1a778a98a17de53fbe84d
+Signed-off-by: zhonghuiwu <zhonghuiwu@asrmicro.com>
+---
+ component/meson.build                         |   5 +-
+ config/meson.build                            | 172 ++--
+ hrv/meson.build                               |   2 +-
+ .../epicaigo/activity_recognizer/meson.build  |   5 +-
+ .../activity_recognizer/meson.build.example   |  10 +-
+ .../fall_detection/libsrc_example/example.c   |  53 --
+ .../epicaigo/fall_detection/meson.build       |   3 +-
+ .../fall_detection/meson.build.example        |  10 +-
+ libsensoralg/custom/epicaigo/meson.build      |   2 -
+ .../custom/epicaigo/twotap/meson.build        |   2 +-
+ .../epicaigo/twotap/meson.build.example       |   9 +-
+ libsensoralg/meson.build                      |   7 +-
+ libsensoralg/watchtwo/meson.build             |   3 -
+ .../watchtwo/swimming_analysis/meson.build    |   2 -
+ meson.build                                   |  27 +-
+ rpc/meson.build                               |   8 +-
+ sasos/meson.build                             |   2 +-
+ sensor_drv/hr_sensor/hx3918/meson.build       |   5 +-
+ sensor_drv/hr_sensor/max86174/meson.build     |   3 +-
+ sensor_drv/hr_sensor/pah8112es/meson.build    |  15 +-
+ sensor_drv/hr_sensor/pah815x/meson.build      |  11 +-
+ sensor_drv/hr_sensor/vc9213/meson.build       |  11 +-
+ sensor_drv/meson.build                        |   4 +
+ sensor_drv/msensor/qmc6308/meson.build        |   2 +-
+ tools/common/generate_sdk.py                  | 768 +++++++++++-------
+ tools/common/meson.build                      |  54 +-
+ tools/common/sdk_config_multi.json            |  59 ++
+ watchhal/hrv_24h/meson.build                  |   2 +-
+ watchhal/meson.build                          |   5 +-
+ 29 files changed, 709 insertions(+), 552 deletions(-)
+ delete mode 100644 libsensoralg/custom/epicaigo/fall_detection/libsrc_example/example.c
+ create mode 100644 tools/common/sdk_config_multi.json
+
+diff --git a/component/meson.build b/component/meson.build
+index 7a24772..5f2ade8 100644
+--- a/component/meson.build
++++ b/component/meson.build
+@@ -1,3 +1,5 @@
++component_ss = ss.source_set()
++
+ component_ss.add(files(
+   'lv_ll.c',
+   'lv_tsrb.c',
+@@ -30,4 +32,5 @@ component_dep = declare_dependency(
+   dependencies: [config_dep, sasos_dep]
+ )
+ 
+-combined_dependencies += [component_dep]
+\ No newline at end of file
++combined_dependencies += [component_dep]
++all_inc += component_internal_inc
+diff --git a/config/meson.build b/config/meson.build
+index 5b0dea5..3ab55db 100644
+--- a/config/meson.build
++++ b/config/meson.build
+@@ -1,87 +1,87 @@
+-#libhr,libstatichr,,libspo2,librri,libsdnn,librr,libvp: are defined in algo' parent dir'a meson
+-
+-# for count total size of algo test, input by compile parameter
+-use_hr_algo = meson.get_compiler('c').get_define('USE_ALGO')
+-if use_hr_algo == 'ALL'
+-  cfi_flags += '-DCONFIG_HR_ALGO'
+-  cfi_flags += '-DCONFIG_SPO2_ALGO'
+-  cfi_flags += '-DCONFIG_VP_ALGO'
+-  cfi_flags += '-DCONFIG_SDNN_ALGO'
+-  cfi_flags += '-DCONFIG_RRI_ALGO'
+-  cfi_flags += '-DCONFIG_RR_ALGO'
+-  config_data.set('CONFIG_ALG_HEARTRATE', 1)
+-else
+-  use_algo_list = []
+-  if use_hr_algo != ''
+-#
+-#   如果使用make编译的话，以make传入参数为准，先将config.mak默认的配置取消。
+-#
+-    if '-DCONFIG_HR_ALGO' in cfi_flags
+-      cfi_flags += '-UCONFIG_HR_ALGO'
+-    endif
+-    if '-DCONFIG_SPO2_ALGO' in cfi_flags
+-      cfi_flags += '-UCONFIG_SPO2_ALGO'
+-    endif
+-    if '-DCONFIG_VP_ALGO' in cfi_flags
+-      cfi_flags += '-UCONFIG_VP_ALGO'
+-    endif
+-    if '-DCONFIG_SDNN_ALGO' in cfi_flags
+-      cfi_flags += '-UCONFIG_SDNN_ALGO'
+-    endif
+-    if '-DCONFIG_RRI_ALGO' in cfi_flags
+-      cfi_flags += '-UCONFIG_RRI_ALGO'
+-    endif
+-    if '-DCONFIG_RR_ALGO' in cfi_flags
+-      cfi_flags += '-UCONFIG_RR_ALGO'
+-    endif
+-
+-    use_algo_list = use_hr_algo.split('_')
+-    foreach algo : use_algo_list
+-      if algo == 'HR'
+-        cfi_flags += '-DCONFIG_HR_ALGO'
+-        config_data.set('CONFIG_ALG_HEARTRATE', 1)
+-      elif algo == 'SPO2'
+-        cfi_flags += '-DCONFIG_SPO2_ALGO'
+-        config_data.set('CONFIG_ALG_HEARTRATE', 1)
+-      elif algo == 'VP'
+-        cfi_flags += '-DCONFIG_VP_ALGO'
+-        config_data.set('CONFIG_ALG_HEARTRATE', 1)
+-      elif algo == 'SDNN'
+-        cfi_flags += '-DCONFIG_SDNN_ALGO'
+-        config_data.set('CONFIG_ALG_HEARTRATE', 1)
+-      elif algo == 'RRI'
+-        cfi_flags += '-DCONFIG_RRI_ALGO'
+-        config_data.set('CONFIG_ALG_HEARTRATE', 1)
+-      elif algo == 'RR'
+-        cfi_flags += '-DCONFIG_RR_ALGO'
+-        config_data.set('CONFIG_ALG_HEARTRATE', 1)
+-      endif
+-    endforeach
+-  else
+-#
+-#    不使用make编译，解析config.mak配置
+-#
+-    if '-DCONFIG_HR_ALGO' in cfi_flags
+-      config_data.set('CONFIG_ALG_HEARTRATE', 1)
+-    endif
+-    if '-DCONFIG_SPO2_ALGO' in cfi_flags
+-      config_data.set('CONFIG_ALG_HEARTRATE', 1)
+-    endif
+-    if '-DCONFIG_VP_ALGO' in cfi_flags
+-      config_data.set('CONFIG_ALG_HEARTRATE', 1)
+-    endif
+-    if '-DCONFIG_SDNN_ALGO' in cfi_flags
+-      config_data.set('CONFIG_ALG_HEARTRATE', 1)
+-    endif
+-    if '-DCONFIG_RRI_ALGO' in cfi_flags
+-      config_data.set('CONFIG_ALG_HEARTRATE', 1)
+-    endif
+-    if '-DCONFIG_RR_ALGO' in cfi_flags
+-      config_data.set('CONFIG_ALG_HEARTRATE', 1)
+-    endif
+-  endif
+-endif
+-
+-if config_data.has('CONFIG_ALG_HEARTRATE') and config_data.get('CONFIG_ALG_HEARTRATE') == 1
+-  cfi_flags += '-DALGO_SUPPORT_HEARTRATE_FUNC'
++#libhr,libstatichr,,libspo2,librri,libsdnn,librr,libvp: are defined in algo' parent dir'a meson
++
++# for count total size of algo test, input by compile parameter
++use_hr_algo = compiler_c.get_define('USE_ALGO')
++if use_hr_algo == 'ALL'
++  cfi_flags += '-DCONFIG_HR_ALGO'
++  cfi_flags += '-DCONFIG_SPO2_ALGO'
++  cfi_flags += '-DCONFIG_VP_ALGO'
++  cfi_flags += '-DCONFIG_SDNN_ALGO'
++  cfi_flags += '-DCONFIG_RRI_ALGO'
++  cfi_flags += '-DCONFIG_RR_ALGO'
++  config_data.set('CONFIG_ALG_HEARTRATE', 1)
++else
++  use_algo_list = []
++  if use_hr_algo != ''
++#
++#   如果使用make编译的话，以make传入参数为准，先将config.mak默认的配置取消。
++#
++    if '-DCONFIG_HR_ALGO' in cfi_flags
++      cfi_flags += '-UCONFIG_HR_ALGO'
++    endif
++    if '-DCONFIG_SPO2_ALGO' in cfi_flags
++      cfi_flags += '-UCONFIG_SPO2_ALGO'
++    endif
++    if '-DCONFIG_VP_ALGO' in cfi_flags
++      cfi_flags += '-UCONFIG_VP_ALGO'
++    endif
++    if '-DCONFIG_SDNN_ALGO' in cfi_flags
++      cfi_flags += '-UCONFIG_SDNN_ALGO'
++    endif
++    if '-DCONFIG_RRI_ALGO' in cfi_flags
++      cfi_flags += '-UCONFIG_RRI_ALGO'
++    endif
++    if '-DCONFIG_RR_ALGO' in cfi_flags
++      cfi_flags += '-UCONFIG_RR_ALGO'
++    endif
++
++    use_algo_list = use_hr_algo.split('_')
++    foreach algo : use_algo_list
++      if algo == 'HR'
++        cfi_flags += '-DCONFIG_HR_ALGO'
++        config_data.set('CONFIG_ALG_HEARTRATE', 1)
++      elif algo == 'SPO2'
++        cfi_flags += '-DCONFIG_SPO2_ALGO'
++        config_data.set('CONFIG_ALG_HEARTRATE', 1)
++      elif algo == 'VP'
++        cfi_flags += '-DCONFIG_VP_ALGO'
++        config_data.set('CONFIG_ALG_HEARTRATE', 1)
++      elif algo == 'SDNN'
++        cfi_flags += '-DCONFIG_SDNN_ALGO'
++        config_data.set('CONFIG_ALG_HEARTRATE', 1)
++      elif algo == 'RRI'
++        cfi_flags += '-DCONFIG_RRI_ALGO'
++        config_data.set('CONFIG_ALG_HEARTRATE', 1)
++      elif algo == 'RR'
++        cfi_flags += '-DCONFIG_RR_ALGO'
++        config_data.set('CONFIG_ALG_HEARTRATE', 1)
++      endif
++    endforeach
++  else
++#
++#    不使用make编译，解析config.mak配置
++#
++    if '-DCONFIG_HR_ALGO' in cfi_flags
++      config_data.set('CONFIG_ALG_HEARTRATE', 1)
++    endif
++    if '-DCONFIG_SPO2_ALGO' in cfi_flags
++      config_data.set('CONFIG_ALG_HEARTRATE', 1)
++    endif
++    if '-DCONFIG_VP_ALGO' in cfi_flags
++      config_data.set('CONFIG_ALG_HEARTRATE', 1)
++    endif
++    if '-DCONFIG_SDNN_ALGO' in cfi_flags
++      config_data.set('CONFIG_ALG_HEARTRATE', 1)
++    endif
++    if '-DCONFIG_RRI_ALGO' in cfi_flags
++      config_data.set('CONFIG_ALG_HEARTRATE', 1)
++    endif
++    if '-DCONFIG_RR_ALGO' in cfi_flags
++      config_data.set('CONFIG_ALG_HEARTRATE', 1)
++    endif
++  endif
++endif
++
++if config_data.has('CONFIG_ALG_HEARTRATE') and config_data.get('CONFIG_ALG_HEARTRATE') == 1
++  cfi_flags += '-DALGO_SUPPORT_HEARTRATE_FUNC'
+ endif
+\ No newline at end of file
+diff --git a/hrv/meson.build b/hrv/meson.build
+index 20bd622..6d6bb85 100644
+--- a/hrv/meson.build
++++ b/hrv/meson.build
+@@ -23,4 +23,4 @@ hrv_service_dep = declare_dependency(
+ )
+ 
+ combined_dependencies += [hrv_service_dep]
+-#all_inc += hrv_service_ss_inc
++all_inc += hrv_service_ss_inc
+diff --git a/libsensoralg/custom/epicaigo/activity_recognizer/meson.build b/libsensoralg/custom/epicaigo/activity_recognizer/meson.build
+index d021d65..39babf2 100644
+--- a/libsensoralg/custom/epicaigo/activity_recognizer/meson.build
++++ b/libsensoralg/custom/epicaigo/activity_recognizer/meson.build
+@@ -1,4 +1,3 @@
+-c = meson.get_compiler('c')
+ activity_recognizer_epicaigo_ss = files(
+   'src/sensor_activity_recognizer_api.c'
+ )
+@@ -8,7 +7,7 @@ activity_recognizer_epicaigo_internal_inc = include_directories(
+   '../include'
+ )
+ 
+-libactivity_recognizer = meson.get_compiler('c').find_library(
++libactivity_recognizer = compiler_c.find_library(
+   'sleep_algo',
+   dirs : meson.current_source_dir() + '/lib'
+ )
+@@ -24,4 +23,4 @@ activity_recognizer_epicaigo_dep = declare_dependency(
+   link_with: activity_recognizer_epicaigo_lib,
+   include_directories: [epicaigo_inc],
+   dependencies: [platform_epicaigo_dep]
+-)
+\ No newline at end of file
++)
+diff --git a/libsensoralg/custom/epicaigo/activity_recognizer/meson.build.example b/libsensoralg/custom/epicaigo/activity_recognizer/meson.build.example
+index 659d644..b07446d 100644
+--- a/libsensoralg/custom/epicaigo/activity_recognizer/meson.build.example
++++ b/libsensoralg/custom/epicaigo/activity_recognizer/meson.build.example
+@@ -1,4 +1,3 @@
+-c = meson.get_compiler('c')
+ activity_recognizer_epicaigo_ss = files(
+   'src/sensor_activity_recognizer_api.c'
+ )
+@@ -7,12 +6,15 @@ activity_recognizer_epicaigo_internal_inc = include_directories(
+   '../include',
+ )
+ 
+-libplatform_epicaigo = meson.get_compiler('c').find_library(
++libplatform_epicaigo = compiler_c.ind_library(
+   'platform_epicaigo',
+-  dirs : meson.project_source_root() + '/sdk/libs'
++  dirs : [
++    meson.project_source_root() / 'sdk' / board.to_lower() / custom_product.to_lower() / 'libs',
++    meson.project_source_root() / 'sdk/libs'
++  ]
+ )
+ 
+-libactivity_recognizer = meson.get_compiler('c').find_library(
++libactivity_recognizer = compiler_c.ind_library(
+   'sleep_algo',
+   dirs : meson.current_source_dir() + '/lib'
+ )
+diff --git a/libsensoralg/custom/epicaigo/fall_detection/libsrc_example/example.c b/libsensoralg/custom/epicaigo/fall_detection/libsrc_example/example.c
+deleted file mode 100644
+index 0091735..0000000
+--- a/libsensoralg/custom/epicaigo/fall_detection/libsrc_example/example.c
++++ /dev/null
+@@ -1,53 +0,0 @@
+-#include "sensor_fall_detection_api.h"
+-#include "sensor_algo_api.h"
+-#ifndef SENSOR_HUB_APP
+-#include "sensor_algo_data.h"
+-#include "fall_detection_algo_api.h"
+-#endif
+-
+-#include "sensorhub_interface.h"
+-#include "asr_subsampler.h"
+-
+-#ifdef CONFIG_ALG_FALL_DETECTION_EPICAIGO
+-
+-#include "../include/asr_porting.h"
+-
+-#define FALL_BUF_SIZE_MAX    64   /* 最多缓存两组数组 */
+-static char fall_buf[FALL_BUF_SIZE_MAX];
+-static tsrb_t fall_rb;
+-
+-static void sensor_algo_fall_detection_callback(FALL_Re ReFALL)
+-{
+-    SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "%s", __FUNCTION__);
+-}
+-
+-void sensor_algo_fall_detection_init_api(SensorType type)
+-{
+-    SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "%s", __FUNCTION__);
+-}
+-
+-void sensor_algo_fall_detection_tsrb_init(Sensor_Item *item)
+-{
+-    tsrb_init(&fall_rb, &(fall_buf[0]), FALL_BUF_SIZE_MAX);
+-    item->rb = &fall_rb;
+-    item->rb_min_size = sizeof(struct sensor_dat_point_t);
+-}
+-
+-void sensor_algo_fall_detection_cleanup_api(SensorType type)
+-{
+-    SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "%s", __FUNCTION__);
+-}
+-
+-void sensor_algo_fall_detection_process_api(SensorType type, void *data, uint32_t size)
+-{
+-    SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "%s", __FUNCTION__);
+-}
+-
+-//当前epi跌倒检测算法不需要订阅气压计
+-uint32_t sensor_algo_fall_detection_need_barometer(void)
+-{
+-    SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "%s", __FUNCTION__);
+-    return 0;
+-}
+-
+-#endif
+diff --git a/libsensoralg/custom/epicaigo/fall_detection/meson.build b/libsensoralg/custom/epicaigo/fall_detection/meson.build
+index cec6092..77a6c6d 100644
+--- a/libsensoralg/custom/epicaigo/fall_detection/meson.build
++++ b/libsensoralg/custom/epicaigo/fall_detection/meson.build
+@@ -1,4 +1,3 @@
+-c = meson.get_compiler('c')
+ fall_detection_epicaigo_ss = files(
+   'src/sensor_fall_detection_api.c'
+ )
+@@ -8,7 +7,7 @@ fall_detection_epicaigo_internal_inc = include_directories(
+   '../include',
+ )
+ 
+-libfall_detection = meson.get_compiler('c').find_library(
++libfall_detection = compiler_c.find_library(
+   'fall_detection',
+   dirs : meson.current_source_dir() + '/lib'
+ )
+diff --git a/libsensoralg/custom/epicaigo/fall_detection/meson.build.example b/libsensoralg/custom/epicaigo/fall_detection/meson.build.example
+index f6130d6..ea76488 100644
+--- a/libsensoralg/custom/epicaigo/fall_detection/meson.build.example
++++ b/libsensoralg/custom/epicaigo/fall_detection/meson.build.example
+@@ -1,4 +1,3 @@
+-c = meson.get_compiler('c')
+ fall_detection_epicaigo_ss = files(
+   'src/sensor_fall_detection_api.c'
+ )
+@@ -7,12 +6,15 @@ fall_detection_epicaigo_internal_inc = include_directories(
+   '../include',
+ )
+ 
+-libplatform_epicaigo = meson.get_compiler('c').find_library(
++libplatform_epicaigo = compiler_c.find_library(
+   'platform_epicaigo',
+-  dirs : meson.project_source_root() + '/sdk/libs'
++  dirs : [
++    meson.project_source_root() / 'sdk' / board.to_lower() / custom_product.to_lower() / 'libs',
++    meson.project_source_root() / 'sdk/libs'
++  ]
+ )
+ 
+-libfall_detection = meson.get_compiler('c').find_library(
++libfall_detection = compiler_c.find_library(
+   'fall_detection',
+   dirs : meson.current_source_dir() + '/lib'
+ )
+diff --git a/libsensoralg/custom/epicaigo/meson.build b/libsensoralg/custom/epicaigo/meson.build
+index 2037d04..863fa61 100644
+--- a/libsensoralg/custom/epicaigo/meson.build
++++ b/libsensoralg/custom/epicaigo/meson.build
+@@ -1,5 +1,3 @@
+-c = meson.get_compiler('c')
+-
+ epicaigo_inc = include_directories(
+   #os_platform.h
+   'include',
+diff --git a/libsensoralg/custom/epicaigo/twotap/meson.build b/libsensoralg/custom/epicaigo/twotap/meson.build
+index d91cf38..fcff58d 100644
+--- a/libsensoralg/custom/epicaigo/twotap/meson.build
++++ b/libsensoralg/custom/epicaigo/twotap/meson.build
+@@ -7,7 +7,7 @@ twotap_epicaigo_internal_inc = include_directories(
+   '../include',
+ )
+ 
+-libgesture = meson.get_compiler('c').find_library(
++libgesture = compiler_c.find_library(
+   'gesture',
+   dirs : meson.current_source_dir() + '/lib')
+ 
+diff --git a/libsensoralg/custom/epicaigo/twotap/meson.build.example b/libsensoralg/custom/epicaigo/twotap/meson.build.example
+index 995912b..4dd73cf 100644
+--- a/libsensoralg/custom/epicaigo/twotap/meson.build.example
++++ b/libsensoralg/custom/epicaigo/twotap/meson.build.example
+@@ -6,12 +6,15 @@ twotap_epicaigo_internal_inc = include_directories(
+   '../include',
+ )
+ 
+-libplatform_epicaigo = meson.get_compiler('c').find_library(
++libplatform_epicaigo = compiler_c.find_library(
+   'platform_epicaigo',
+-  dirs : meson.project_source_root() + '/sdk/libs'
++  dirs : [
++    meson.project_source_root() / 'sdk' / board.to_lower() / custom_product.to_lower() / 'libs',
++    meson.project_source_root() / 'sdk/libs'
++  ]
+ )
+ 
+-libgesture = meson.get_compiler('c').find_library(
++libgesture = compiler_c.find_library(
+   'gesture',
+   dirs : meson.current_source_dir() + '/lib'
+ )
+diff --git a/libsensoralg/meson.build b/libsensoralg/meson.build
+index 71dd371..51810a2 100644
+--- a/libsensoralg/meson.build
++++ b/libsensoralg/meson.build
+@@ -1,6 +1,6 @@
+-c = meson.get_compiler('c')
++libsensoralg_ss = ss.source_set()
+ 
+-# watchone and watchTwo use same algo. 
++# watchone and watchTwo use same algo.
+ # watchOne master sascfg.bin need input libsensoralg_rom.json, algo code run on sram.
+ # watchTwo master sascfg.bin no need input libsensoralg_rom.json, algo code run on XIP.
+ 
+@@ -165,11 +165,12 @@ libsensoralg_ss.add(files(
+ 
+ # (Meson requires an absolute path for find_library().)
+ # libsensoralg_rom.a
+-libsensoralg_rom = c.find_library('sensoralg_rom',
++libsensoralg_rom = compiler_c.find_library('sensoralg_rom',
+                                   dirs : meson.current_source_dir() / sensoralg_dir_name)
+ 
+ combined_dependencies += [libsensoralg_rom]
+ 
++src_ss.add_all(libsensoralg_ss)
+ all_inc += include_directories(
+   '.',
+   'include',
+diff --git a/libsensoralg/watchtwo/meson.build b/libsensoralg/watchtwo/meson.build
+index 32fd349..e8bbf81 100644
+--- a/libsensoralg/watchtwo/meson.build
++++ b/libsensoralg/watchtwo/meson.build
+@@ -1,7 +1,4 @@
+-c = meson.get_compiler('c')
+-
+ if config_data.has('CONFIG_ALG_SWIMMING_ANALYSIS_IN_SHUB') and config_data.get('CONFIG_ALG_SWIMMING_ANALYSIS_IN_SHUB') == 1
+   subdir('swimming_analysis')
+   combined_dependencies += [swimming_analysis_dep]
+ endif
+-
+diff --git a/libsensoralg/watchtwo/swimming_analysis/meson.build b/libsensoralg/watchtwo/swimming_analysis/meson.build
+index dd37e50..6b67639 100644
+--- a/libsensoralg/watchtwo/swimming_analysis/meson.build
++++ b/libsensoralg/watchtwo/swimming_analysis/meson.build
+@@ -1,5 +1,3 @@
+-c = meson.get_compiler('c')
+-
+ sources = files('swimming_analysis_algo.c')
+ swimming_analysis_inc   = include_directories('../include')
+ 
+diff --git a/meson.build b/meson.build
+index eca15f9..96e1d50 100644
+--- a/meson.build
++++ b/meson.build
+@@ -3,19 +3,21 @@ project('sensorhub', 'c',
+   default_options: ['warning_level=3', 'buildtype=debug', 'b_staticpic=false']
+ )
+ 
++compiler_c = meson.get_compiler('c')
++
+ #eg: meson setup '-Dc_args=-DVERSION=shub-v1.0.1@33333 -DBOARD=WATCHONE' --cross-file riscv-none-elf.txt out
+-build_version = meson.get_compiler('c').get_define('VERSION')
+-board = meson.get_compiler('c').get_define('BOARD')
++build_version = compiler_c.get_define('VERSION')
++board = compiler_c.get_define('BOARD')
+ message('build VERSION: ' + build_version + ', BOARD: ' + board)
+ 
+-alg = meson.get_compiler('c').get_define('ALG')
++alg = compiler_c.get_define('ALG')
+ message('alg='+alg)
+ 
+ keyval = import('keyval')
+ ss = import('sourceset')
+ #fs = import('fs')
+ 
+-c = meson.get_compiler('c')
++src_ss = ss.source_set()
+ combined_dependencies = []
+ all_inc = []
+ 
+@@ -27,7 +29,7 @@ cfi_flags += ['-DDEBUG_ASSERT_VERBOSE']
+ # especially after deep nested calls (A→A1→A2...). Critical with -ftrivial-auto-var-init=pattern.
+ cfi_flags += ['-ftrivial-auto-var-init=pattern']
+ 
+-custom_product = meson.get_compiler('c').get_define('CUSTOM_PRODUCT')
++custom_product = compiler_c.get_define('CUSTOM_PRODUCT')
+ if custom_product == ''
+   custom_product = 'ASRMICRO_EVB'
+   message('CUSTOM_PRODUCT is undefined, use default value='+custom_product)
+@@ -119,8 +121,8 @@ add_global_arguments(cfi_flags ,language : 'c')
+ add_project_arguments('-Ofast', language : 'c')
+ 
+ #####
+-RAM_BASE = meson.get_compiler('c').get_define('RAM_BASE')
+-RAM_SIZE = meson.get_compiler('c').get_define('RAM_SIZE')
++RAM_BASE = compiler_c.get_define('RAM_BASE')
++RAM_SIZE = compiler_c.get_define('RAM_SIZE')
+ 
+ source_ld_script = meson.current_source_dir()/ 'sensorhub.lds'
+ target_ld_script = 'sensorhub.ld'
+@@ -144,12 +146,6 @@ link_args = [
+ ###################
+ # Collect sources #
+ ###################
+-component_ss = ss.source_set()
+-sensor_drv_ss = ss.source_set()
+-libsensoralg_ss = ss.source_set()
+-rpc_ss = ss.source_set()
+-hrv_ss = ss.source_set()
+-watchhal_ss = ss.source_set()
+ test_ss = ss.source_set()
+ 
+ # inc is same as craneg master include dir
+@@ -189,8 +185,6 @@ subdir('rpc')
+ subdir('watchhal')
+ subdir('test')
+ 
+-src_ss = ss.source_set()
+-
+ src_ss.add(files(meson.current_build_dir() / 'version.c'))
+ 
+ src_ss.add(files(
+@@ -216,9 +210,6 @@ if board == 'CRANELB'
+   ))
+ endif
+ 
+-src_ss.add_all(when: 'CONFIG_24H_MONITOR', if_true: watchhal_ss)
+-src_ss.add_all(sensor_drv_ss, libsensoralg_ss, rpc_ss, hrv_ss)
+-
+ src_ss = src_ss.apply(config_data, strict: false)
+ 
+ sensorhub_elf = executable('sensorhub.elf',
+diff --git a/rpc/meson.build b/rpc/meson.build
+index bdbdd1b..379f85b 100644
+--- a/rpc/meson.build
++++ b/rpc/meson.build
+@@ -7,10 +7,11 @@
+ #  'include',
+ #)
+ 
+-shub_rpc_ss = files(
++shub_rpc_ss = ss.source_set()
++shub_rpc_ss.add(files(
+   'sensorhub_rpc_client.c',
+   'sensorhub_rpc_server.c',
+-)
++))
+ 
+ shub_rpc_inc = include_directories(
+   'include',
+@@ -22,7 +23,7 @@ shub_rpc_inc = include_directories(
+ )
+ 
+ shub_rpc_lib = static_library('shub_rpc',
+-  shub_rpc_ss,
++  shub_rpc_ss.all_sources(),
+   include_directories: [shub_rpc_inc],
+   dependencies: [config_dep, component_dep, sasos_dep]
+ )
+@@ -34,3 +35,4 @@ shub_rpc_dep = declare_dependency(
+ )
+ 
+ combined_dependencies += [shub_rpc_dep]
++all_inc += shub_rpc_inc
+diff --git a/sasos/meson.build b/sasos/meson.build
+index 4d24542..c3e757e 100644
+--- a/sasos/meson.build
++++ b/sasos/meson.build
+@@ -8,7 +8,7 @@ sasos_inc = include_directories('.',
+ 
+ # (Meson requires an absolute path for find_library().)
+ # libsasos.a
+-libsasos = meson.get_compiler('c').find_library('sasos',
++libsasos = compiler_c.find_library('sasos',
+                           dirs : meson.current_source_dir() / sasos_dir_name)
+ 
+ sasos_dep = declare_dependency(
+diff --git a/sensor_drv/hr_sensor/hx3918/meson.build b/sensor_drv/hr_sensor/hx3918/meson.build
+index e0dcdac..798577d 100644
+--- a/sensor_drv/hr_sensor/hx3918/meson.build
++++ b/sensor_drv/hr_sensor/hx3918/meson.build
+@@ -15,13 +15,12 @@ drv_hx3918_inc = include_directories(
+   '../'
+ )
+ 
+-c = meson.get_compiler('c')
+ hx3918_lib_dir_name = 'hx3918_lib/sensorhub_alg_riscv'
+ 
+-libhx3918_hrs_hrv = c.find_library('riscv_3918_hrs_20260617_v2.3',
++libhx3918_hrs_hrv = compiler_c.find_library('riscv_3918_hrs_20260617_v2.3',
+                                 dirs : meson.current_source_dir() + '/' + hx3918_lib_dir_name)
+ 
+-libhx3918_spo2 = c.find_library('riscv_spo2_20260617_v2.6',
++libhx3918_spo2 = compiler_c.find_library('riscv_spo2_20260617_v2.6',
+                                 dirs : meson.current_source_dir() + '/' + hx3918_lib_dir_name)
+ 
+ drv_hx3918_deps = [config_dep, libhx3918_hrs_hrv, libhx3918_spo2]
+diff --git a/sensor_drv/hr_sensor/max86174/meson.build b/sensor_drv/hr_sensor/max86174/meson.build
+index 91443b9..11ae35f 100644
+--- a/sensor_drv/hr_sensor/max86174/meson.build
++++ b/sensor_drv/hr_sensor/max86174/meson.build
+@@ -12,9 +12,8 @@ drv_max86174_inc = include_directories(
+   '../../gsensor/kx122',
+ )
+ 
+-c = meson.get_compiler('c')
+ #hr_lib_dir = meson.current_source_dir() + '/max86174_lib/sensorhub_alg_riscv'
+-#libhr = c.find_library('hrd_v6602_riscv_1226_o3', dirs : hr_lib_dir)
++#libhr = compiler_c.find_library('hrd_v6602_riscv_1226_o3', dirs : hr_lib_dir)
+ 
+ #drv_max86174_deps = [config_dep, libhr]
+ drv_max86174_deps = [config_dep]
+diff --git a/sensor_drv/hr_sensor/pah8112es/meson.build b/sensor_drv/hr_sensor/pah8112es/meson.build
+index ff4cf23..1f3a779 100644
+--- a/sensor_drv/hr_sensor/pah8112es/meson.build
++++ b/sensor_drv/hr_sensor/pah8112es/meson.build
+@@ -27,16 +27,15 @@ drv_pah8112es_inc = include_directories(
+   '../'
+ )
+ 
+-c = meson.get_compiler('c')
+ hr_lib_dir = meson.current_source_dir() + '/pah8112es_lib/sensorhub_alg_riscv'
+ 
+-libhr = c.find_library('hrd_v5601p04_6_riscv_Ofast_stack', dirs : hr_lib_dir + '/HR/v5601')
+-libstatichr = c.find_library('ofn_v307009_4_riscv_Ofast_stack', dirs : hr_lib_dir + '/HR/v307009')
+-libspo2 = c.find_library('spo2_v701_0_2_riscv_Ofast_stack', dirs : hr_lib_dir + '/SPO2/v701')
+-librri = c.find_library('rri_v3022_4_riscv_Ofast_stack', dirs : hr_lib_dir + '/RRI/v3022')
+-libsdnn = c.find_library('sdnn_v6033_0_riscv_Ofast_stack', dirs : hr_lib_dir + '/HRV/V6033')
+-librr = c.find_library('rr_13_21_7_riscv_Ofast_stack', dirs : hr_lib_dir + '/RR/V13_21')
+-libvp = c.find_library('bp_v301_5_riscv_Ofast_stack', dirs : hr_lib_dir + '/PIVP/v300')
++libhr = compiler_c.find_library('hrd_v5601p04_6_riscv_Ofast_stack', dirs : hr_lib_dir + '/HR/v5601')
++libstatichr = compiler_c.find_library('ofn_v307009_4_riscv_Ofast_stack', dirs : hr_lib_dir + '/HR/v307009')
++libspo2 = compiler_c.find_library('spo2_v701_0_2_riscv_Ofast_stack', dirs : hr_lib_dir + '/SPO2/v701')
++librri = compiler_c.find_library('rri_v3022_4_riscv_Ofast_stack', dirs : hr_lib_dir + '/RRI/v3022')
++libsdnn = compiler_c.find_library('sdnn_v6033_0_riscv_Ofast_stack', dirs : hr_lib_dir + '/HRV/V6033')
++librr = compiler_c.find_library('rr_13_21_7_riscv_Ofast_stack', dirs : hr_lib_dir + '/RR/V13_21')
++libvp = compiler_c.find_library('bp_v301_5_riscv_Ofast_stack', dirs : hr_lib_dir + '/PIVP/v300')
+ 
+ drv_pah8112es_deps = [config_dep, libhr, libstatichr, libspo2, librri, libsdnn, librr, libvp]
+ drv_pah8112es_deps += get_variable('sasos_dep', [])
+diff --git a/sensor_drv/hr_sensor/pah815x/meson.build b/sensor_drv/hr_sensor/pah815x/meson.build
+index 3841482..a70ecf7 100644
+--- a/sensor_drv/hr_sensor/pah815x/meson.build
++++ b/sensor_drv/hr_sensor/pah815x/meson.build
+@@ -30,14 +30,13 @@ drv_pah815x_inc = include_directories(
+   '../'
+ )
+ 
+-c = meson.get_compiler('c')
+ hr_lib_dir = meson.current_source_dir() + '/pah815x_lib/sensorhub_alg_riscv'
+ 
+-libhr = c.find_library('hrd_v6602_riscv_1226_o3', dirs : hr_lib_dir + '/HRD/V660_pre06')
+-libstatichr = c.find_library('ofn_v307009#4_riscv_v0114_O3', dirs : hr_lib_dir + '/HRD/v307009')
+-libspo2 = c.find_library('spo2_v703_1#1_riscv_0116_O3', dirs : hr_lib_dir + '/SPO2/v703')
+-libsdnn = c.find_library('sdnn_v2035#1_riscv_0114_O3', dirs : hr_lib_dir + '/HRV/V2035')
+-librr = c.find_library('rri_v3080#2_riscv_0114_O3', dirs : hr_lib_dir + '/RR/V308')
++libhr = compiler_c.find_library('hrd_v6602_riscv_1226_o3', dirs : hr_lib_dir + '/HRD/V660_pre06')
++libstatichr = compiler_c.find_library('ofn_v307009#4_riscv_v0114_O3', dirs : hr_lib_dir + '/HRD/v307009')
++libspo2 = compiler_c.find_library('spo2_v703_1#1_riscv_0116_O3', dirs : hr_lib_dir + '/SPO2/v703')
++libsdnn = compiler_c.find_library('sdnn_v2035#1_riscv_0114_O3', dirs : hr_lib_dir + '/HRV/V2035')
++librr = compiler_c.find_library('rri_v3080#2_riscv_0114_O3', dirs : hr_lib_dir + '/RR/V308')
+ 
+ drv_pah815x_deps = [config_dep, libhr, libstatichr, libspo2, libsdnn, librr]
+ drv_pah815x_deps += get_variable('sasos_dep', [])
+diff --git a/sensor_drv/hr_sensor/vc9213/meson.build b/sensor_drv/hr_sensor/vc9213/meson.build
+index d4b92e0..0a4c493 100644
+--- a/sensor_drv/hr_sensor/vc9213/meson.build
++++ b/sensor_drv/hr_sensor/vc9213/meson.build
+@@ -12,14 +12,13 @@ drv_vc9213_inc = include_directories(
+   '../'
+ )
+ 
+-c = meson.get_compiler('c')
+ lib_dir = meson.current_source_dir() + '/vc9213_lib/sensorhub_alg_riscv'
+ 
+-libhr = c.find_library('hr_H102ed20_ASR3660_NA_01', dirs : lib_dir)
+-libspo2 = c.find_library('spo2_VC9213A2_int_limte_ASR3660_NA_01', dirs : lib_dir)
+-libbio = c.find_library('BIO_V151_ASR3660_NA_01', dirs : lib_dir)
+-libstress = c.find_library('StressEst_V107H_ASR3660_NA_01', dirs : lib_dir)
+-libhrv = c.find_library('HRV6_16bit_int_ASR3660_NA_03', dirs : lib_dir)
++libhr = compiler_c.find_library('hr_H102ed20_ASR3660_NA_01', dirs : lib_dir)
++libspo2 = compiler_c.find_library('spo2_VC9213A2_int_limte_ASR3660_NA_01', dirs : lib_dir)
++libbio = compiler_c.find_library('BIO_V151_ASR3660_NA_01', dirs : lib_dir)
++libstress = compiler_c.find_library('StressEst_V107H_ASR3660_NA_01', dirs : lib_dir)
++libhrv = compiler_c.find_library('HRV6_16bit_int_ASR3660_NA_03', dirs : lib_dir)
+ 
+ drv_vc9213_deps = [config_dep, libhr, libspo2, libbio, libstress, libhrv]
+ drv_vc9213_deps += get_variable('sasos_dep', [])
+diff --git a/sensor_drv/meson.build b/sensor_drv/meson.build
+index d711b5b..71677c4 100644
+--- a/sensor_drv/meson.build
++++ b/sensor_drv/meson.build
+@@ -1,3 +1,5 @@
++sensor_drv_ss = ss.source_set()
++
+ acc_ss = ss.source_set()
+ hr_ss = ss.source_set()
+ als_ss = ss.source_set()
+@@ -30,3 +32,5 @@ sensor_drv_ss.add_all(when: 'CONFIG_TEMP', if_true: temp_ss)
+ sensor_drv_ss.add_all(when: 'CONFIG_UV', if_true: uv_ss)
+ sensor_drv_ss.add_all(when: 'CONFIG_3IN1', if_true: _3in1_ss)
+ sensor_drv_ss.add_all(when: 'CONFIG_VAD_SENSOR', if_true: vad_sensor_ss)
++
++src_ss.add_all(sensor_drv_ss)
+diff --git a/sensor_drv/msensor/qmc6308/meson.build b/sensor_drv/msensor/qmc6308/meson.build
+index cf950bc..4f8adb4 100644
+--- a/sensor_drv/msensor/qmc6308/meson.build
++++ b/sensor_drv/msensor/qmc6308/meson.build
+@@ -8,7 +8,7 @@ drv_qmc6308_inc = include_directories(
+   '../'
+ )
+ 
+-libqst = meson.get_compiler('c').find_library('qst', dirs : meson.current_source_dir() + '/lib')
++libqst = compiler_c.find_library('qst', dirs : meson.current_source_dir() + '/lib')
+ 
+ drv_qmc6308_deps = [config_dep, libqst]
+ drv_qmc6308_deps += get_variable('sasos_dep', [])
+diff --git a/tools/common/generate_sdk.py b/tools/common/generate_sdk.py
+index 5283a98..21f2419 100644
+--- a/tools/common/generate_sdk.py
++++ b/tools/common/generate_sdk.py
+@@ -1,23 +1,35 @@
+ #!/usr/bin/env python3
+ """
+-generate_sdk.py — SensorHub SDK 打包脚本
++generate_sdk.py — SensorHub SDK 打包脚本 (支持单配置精细过滤与多配置全量打包)
+ 
+ 用法:
+   python3 generate_sdk.py [project_root] [--config sdk_config_xxx.json] [-v]
+ 
+-逻辑（不在 json 里硬编码路径/宏）：
+-  1. 解析 config/<board>/<product>/config.mak, 得到已启用的 CONFIG_*=y 集合
+-  2. 解析 project_root/meson.build, 提取顶层 subdir()，剔除 test,
+-     得到需要参与 SDK 的源码子目录列表
+-  3. config/ 整树拷贝
+-  4. sdk/libs/ 分四路收集：
+-     a) sasos/<board>/libsasos.a
+-     b) build_dir 下 lib*.a / lib*.a.p 编译产物（排除 test、opensource 源码目录）
+-     c) 对每个启用的 CONFIG_<DRV>，在 sensor_drv 子目录中搜索 .a
+-     d) libsensoralg/ 预编译 ROM 库及 custom 下启用的组件库
+-  5. sdk/objs/ 直接从 build_dir/sensorhub.elf.p/ 拷贝，排除 version.c.o, config 及 opensource .o
+-  6. sdk/include/ 按固定规则从子目录名推断(include、interface、boards/...)
+-  7. custom/(opensource_components)+ root_files + tools/ + shell/<name>.sh
++核心架构设计:
++  1. 物理仓全量平铺: sdk/objs/ 与 sdk/libs/ 保持单层平铺，存放预编译二进制，杜绝体积冗余。
++  2. 逻辑清单目标隔离: 在 sdk/<board>/<product>/ 下生成专属 meson.build，引用物理仓并主动
++     剔除该 Target 对应的 opensource 源码与二进制，由 SDK 根目录按需动态加载。
++  3. 开源源码产品隔离: 统一收拢到 custom/<board>/<product>/ 下，配合动态 subdir 路由，
++     防止不同产品线之间产生源码编译冲突。
++
++主执行流程 (流水线机制):
++  1. [Target 循环] 针对每个 target 处理配置与开源源码:
++     a) 拷贝 config/<board>/<product>/ 目录
++     b) 拷贝开源组件源码至 custom/<board>/<product>/ 下 (支持单文件/多文件/目录, dst_rel 优先)
++     c) 处理组件 meson.build (三级优先级: .example 优先 > 原生保留 > 自动重构生成)
++     d) 收集各 Target 的元数据 (board/product/build_dir/开源组件)，推迟生成清单
++  2. [容器构建] 自底向上递归生成 custom/ 下各父级容器目录的 meson.build。
++  3. [单次搜集] .o 对象文件 -> sdk/objs/ (物理平铺，排除 version、config 及开源 .o)。
++  4. [单次搜集] .a 静态库 -> sdk/libs/ (物理平铺四路收集):
++     a) sasos/<board>/libsasos.a (按唯一 board 去重)
++     b) build_dir 下编译产物 lib*.a
++     c) 全使能搜集 sensor_drv/ 下的驱动静态库
++     d) libsensoralg/ 预编译 ROM 库及 custom 启用的组件库
++     * 多配置模式全量搜集库；单配置模式按开源列表过滤跳过。
++  5. [清单生成] 遍历元数据，生成各个 Target 专属的 sdk/<board>/<product>/meson.build
++     链接清单 (精准绑定非开源的 .o 与 .a 列表)。
++  6. [单次拷贝] sdk/include/ 按固定规则拷贝头文件 (保留所有 .h, 确保闭源产品编译不缺声明)。
++  7. [单次拷贝] 根目录构建文件 + tools/ + 各 Target 对应的 make_<board>_<product>.sh 脚本。
+ """
+ 
+ import re
+@@ -27,12 +39,11 @@ import json
+ import shutil
+ import argparse
+ from pathlib import Path
++import hashlib
++import subprocess
+ 
+ # ---------------------------------------------------------------------------
+ # CONFIG_ -> sensor_drv 子目录  （脚本内置，不出现在 json）
+-# 值可以是：
+-#   str  — 驱动目录，用默认 glob: *_lib/sensorhub_alg_riscv/**/*.a
+-#   dict — {"dir": "...", "glob": "相对驱动目录的 glob pattern"}
+ # ---------------------------------------------------------------------------
+ DRV_LIB_MAP: dict[str, str | dict] = {
+     # HR 传感器：*_lib/sensorhub_alg_riscv/**/*.a
+@@ -62,7 +73,7 @@ INCLUDE_MAP: dict[str, str] = {
+ }
+ 
+ # meson.build 中排除不进 SDK 的 subdir
+-SUBDIR_EXCLUDES = {"test"}   # sasos 以 .a 形式提供，不需要源码目录
++SUBDIR_EXCLUDES = {"test"}
+ 
+ # 固定拷贝到 sdk release 根目录的文件（相对 project_root）
+ ROOT_FILES = [
+@@ -74,16 +85,62 @@ ROOT_FILES = [
+     "Makefile"
+ ]
+ 
+-# tools/ 目录（相对 project_root）
+ TOOLS_SRC = "tools"
+ PREBUILTS_SRC = "prebuilts"
+-
+-# version.c.o 的文件名特征（含路径 hash，用前缀匹配）
+ VERSION_OBJ_PATTERN = re.compile(r".*version\.c\.o$")
+ 
+ 
++def find_build_script(project_root: Path, target: dict, board: str, product: str) -> Path | None:
++    """
++    查找当前 Target 对应的编译脚本:
++    1. 优先使用 target 中显式指定的 "build_script"
++    2. 依次按规则推导候选文件:
++       - shell/{board}_{product}.sh (如 shell/watchone_epicaigo.sh)
++       - shell/{board}_{product_without_evb}.sh
++       - shell/{board}_{product_without_watch}.sh
++       - tools/common/make_{board}_{product}.sh
++    """
++    # 1. JSON 中显式配置
++    if target.get("build_script"):
++        sh_path = project_root / target["build_script"]
++        if sh_path.exists():
++            return sh_path
++
++    # 2. 规则推导候选列表
++    candidates = [
++        project_root / "shell" / f"{board}_{product}.sh",
++        project_root / "shell" / f"{board}_{product.removesuffix('_evb')}.sh",
++        project_root / "shell" / f"{board}_{product.removesuffix('_watch')}.sh",
++        project_root / "tools" / "common" / f"make_{board}_{product}.sh",
++    ]
++
++    for cand in candidates:
++        if cand.exists():
++            return cand
++    return None
++
++
++def run_build_script(build_sh: Path, project_root: Path) -> bool:
++    """运行编译脚本并等待完成"""
++    print(f"\n  [auto-build] Running: bash {build_sh.relative_to(project_root)} ...")
++    try:
++        # 使用 bash 运行，工作目录为 project_root，标准输出直接流向终端显示进度
++        ret = subprocess.run(
++            ["bash", str(build_sh)],
++            cwd=str(project_root),
++            check=True
++        )
++        return ret.returncode == 0
++    except subprocess.CalledProcessError as e:
++        print(f"  [error] Build script failed with exit code: {e.returncode}")
++        return False
++    except Exception as e:
++        print(f"  [error] Failed to execute build script: {e}")
++        return False
++
++
+ # ---------------------------------------------------------------------------
+-# config.mak 解析
++# config.mak 解析与辅助工具
+ # ---------------------------------------------------------------------------
+ 
+ def parse_config_mak(mak_path: Path) -> dict[str, str]:
+@@ -126,7 +183,7 @@ def extract_subdirs(meson_build: Path, excludes: set[str]) -> list[str]:
+ 
+ 
+ # ---------------------------------------------------------------------------
+-# 库收集
++# 库与对象搜集
+ # ---------------------------------------------------------------------------
+ 
+ def collect_build_libs(build_dir: Path, opensource_src_rels: list[str]) -> list[Path]:
+@@ -340,33 +397,8 @@ def discover_enabled_custom_dirs(
+     return sorted(result)
+ 
+ 
+-def collect_custom_src_libs(
+-    project_root: Path, build_dir: Path, enabled: set[str]
+-) -> list[Path]:
+-    """
+-    从启用的 libsensoralg/custom 组件源码目录收集 lib/*.a (三方预编译库).
+-
+-    例: CONFIG_ALG_TWOTAP_DETECTION_EPICAIGO=y 且 out 中有 twotap 产物
+-        -> libsensoralg/custom/epicaigo/twotap/lib/libgesture.a
+-    """
+-    found: list[Path] = []
+-    for comp_dir in discover_enabled_custom_dirs(project_root, build_dir, enabled):
+-        lib_dir = comp_dir / "lib"
+-        if not lib_dir.is_dir():
+-            continue
+-        matches = sorted(p for p in lib_dir.glob("*.a") if p.is_file())
+-        if not matches:
+-            print(f"  [info] no .a in {comp_dir.relative_to(project_root)}/lib")
+-            continue
+-        for p in matches:
+-            if p not in found:
+-                found.append(p)
+-                print(f"  [custom-lib] {p.relative_to(project_root)}")
+-    return found
+-
+-
+ # ---------------------------------------------------------------------------
+-# 文件工具
++# 文件工具与 Meson 生成辅助函数
+ # ---------------------------------------------------------------------------
+ 
+ def ensure_dir(path: Path):
+@@ -399,7 +431,6 @@ def copy_tree(src: Path, dst: Path, *, include_exts: set | None = None,
+             continue
+         if exclude_names and item.name in exclude_names:
+             continue
+-        # 新增：基于文件完整路径的自定义排除判断
+         if exclude_path_fn and exclude_path_fn(item):
+             continue
+         copy_file(item, dst / rel, verbose=verbose)
+@@ -432,14 +463,11 @@ def get_opensource_obj_set(project_root: Path, opensource_comps: list[dict]) ->
+             if not p.exists():
+                 continue
+ 
+-            # 处理单个文件情况
+             if p.is_file():
+                 if p.suffix in src_exts:
+                     rel_posix = p.relative_to(project_root).as_posix()
+                     obj_name = rel_posix.replace("/", "_") + ".o"
+                     opensource_objs.add(obj_name)
+-
+-            # 处理目录情况
+             elif p.is_dir():
+                 for src_file in p.rglob("*"):
+                     if src_file.is_file() and src_file.suffix in src_exts:
+@@ -450,6 +478,16 @@ def get_opensource_obj_set(project_root: Path, opensource_comps: list[dict]) ->
+     return opensource_objs
+ 
+ 
++def get_lib_clean_name(a_path: Path) -> str:
++    """从 libfoo_bar.a 中提取库名 foo_bar 用于 c.find_library"""
++    name = a_path.name
++    if name.startswith("lib") and name.endswith(".a"):
++        return name[3:-2]
++    if name.endswith(".a"):
++        return name[:-2]
++    return name
++
++
+ def generate_clean_component_meson(dst_dir: Path):
+     """
+     根据 dst_dir 目标目录下实际拷贝过来的所有源码文件，
+@@ -470,10 +508,8 @@ def generate_clean_component_meson(dst_dir: Path):
+         print(f"    [clean-meson] generated meson.build for {dst_dir.name} ({len(c_files)} files)")
+ 
+ 
+-def generate_container_meson_builds(custom_root: Path, leaf_component_dirs: set[Path]):
+-    """
+-    自底向上递归为 custom 目录下的所有中间容器目录生成 meson.build (包含 subdir)
+-    """
++def generate_container_meson_builds(custom_root: Path, s_leaf_component_dirs: set[Path]):
++    """自底向上递归为 custom/ 下每个深层 Target 容器目录生成 meson.build"""
+     if not custom_root.exists():
+         return
+ 
+@@ -485,8 +521,7 @@ def generate_container_meson_builds(custom_root: Path, leaf_component_dirs: set[
+     )
+ 
+     for d in all_dirs:
+-        # 如果是组件叶子目录（已生成 src_ss.add），绝对不能覆写，跳过！
+-        if d in leaf_component_dirs:
++        if d in s_leaf_component_dirs:
+             continue
+ 
+         # 查找包含 meson.build 的直接子目录
+@@ -501,169 +536,405 @@ def generate_container_meson_builds(custom_root: Path, leaf_component_dirs: set[
+         print(f"    generated {d.relative_to(custom_root.parent)}/meson.build: {sub_dirs}")
+ 
+ 
++def compute_file_hash(path: Path) -> str:
++    """计算文件的 SHA256 哈希值"""
++    h = hashlib.sha256()
++    with open(path, "rb") as f:
++        while chunk := f.read(65536):
++            h.update(chunk)
++    return h.hexdigest()
++
++
++def compare_and_classify_artifacts(
++    target_artifacts_map: dict[str, dict[str, Path]]
++) -> tuple[dict[str, Path], dict[str, dict[str, Path]]]:
++    """
++    【通用比对接口】：同时适用于 .o 目标文件和 .a 静态库
++    通过 SHA256 哈希比对判断文件是否在所有目标中均存在且内容完全一致。
++      - 一致 -> 归入公共池 (common_artifacts -> sdk/objs/ 或 sdk/libs/)
++      - 有差异或独有 -> 归入各端点私有沙箱 (diff_artifacts -> sdk/<board>/<product>/...)
++    """
++    total_targets = len(target_artifacts_map)
++    common_artifacts: dict[str, Path] = {}
++    diff_artifacts_per_target: dict[str, dict[str, Path]] = {k: {} for k in target_artifacts_map}
++
++    # 单配置模式下，全部直接进入公共池，不建私有沙箱
++    if total_targets <= 1:
++        for t_key, items in target_artifacts_map.items():
++            common_artifacts.update(items)
++        return common_artifacts, diff_artifacts_per_target
++
++    all_names = set()
++    for items in target_artifacts_map.values():
++        all_names.update(items.keys())
++
++    for item_name in sorted(all_names):
++        present_targets = [t for t, items in target_artifacts_map.items() if item_name in items]
++
++        if len(present_targets) == total_targets:
++            first_path = target_artifacts_map[present_targets[0]][item_name]
++            first_hash = compute_file_hash(first_path)
++
++            if all(compute_file_hash(target_artifacts_map[t][item_name]) == first_hash for t in present_targets[1:]):
++                common_artifacts[item_name] = first_path
++                continue
++
++        for t in present_targets:
++            diff_artifacts_per_target[t][item_name] = target_artifacts_map[t][item_name]
++
++    return common_artifacts, diff_artifacts_per_target
++
++
++def copy_lib_artifact(lib_path: Path, dst_dir: Path, verbose: bool = False):
++    """
++    拷贝 .a 静态库；若同级存在 Meson 生成的 thin archive 伴随目录 (*.a.p)，一并递归拷贝。
++    """
++    ensure_dir(dst_dir)
++    # 1. 拷贝 .a 库索引文件
++    copy_file(lib_path, dst_dir / lib_path.name, verbose=verbose)
++
++    # 2. 检测并同步拷贝 thin archive 依赖的 *.a.p 目录
++    accompany_p_dir = lib_path.parent / f"{lib_path.name}.p"
++    if accompany_p_dir.is_dir():
++        copy_tree(accompany_p_dir, dst_dir / accompany_p_dir.name, verbose=verbose)
++        if verbose:
++            print(f"    [thin-archive] copied {accompany_p_dir.name} -> {dst_dir.name}/")
++
++
+ # ---------------------------------------------------------------------------
+ # 主流程
+ # ---------------------------------------------------------------------------
+ 
+ def generate_sdk(project_root: Path, cfg: dict, config_path: Path, verbose: bool = False):
+-    build_dir = project_root / cfg["build_dir"]
+-    sdk_root  = project_root / cfg["sdk_target_path"]
+-    elf_p_dir = build_dir / "sensorhub.elf.p"
++    # 归一化处理：兼容单配置与多配置 JSON
++    is_multi_config = "configs" in cfg and isinstance(cfg["configs"], list)
++
++    if is_multi_config:
++        target_configs = cfg["configs"]
++        sdk_target_rel = cfg.get("sdk_target_path", "out/sdk_release")
++        mode_str = "Multi-Config"
++    else:
++        target_configs = [cfg]
++        sdk_target_rel = cfg.get("sdk_target_path", "out/sdk_release")
++        mode_str = "Single-Config"
++
++    # 根目录全局 build_dir（作为缺省回退值）
++    root_build_rel = cfg.get("build_dir")
+ 
+-    sdk_objs_dir = sdk_root / "sdk" / "objs"
+-    sdk_libs_dir = sdk_root / "sdk" / "libs"
+-    sdk_inc_dir  = sdk_root / "sdk" / "include"
++    sdk_root = project_root / sdk_target_rel
++    sdk_sdk_dir = sdk_root / "sdk"
++    sdk_objs_dir = sdk_sdk_dir / "objs"    # 保持原样的公共 .o 目录
++    sdk_libs_dir = sdk_sdk_dir / "libs"    # 保持原样的公共 .a 目录
++    sdk_inc_dir  = sdk_sdk_dir / "include"
+ 
+     print(f"\n{'='*60}")
+-    print(f"  Generating SDK")
++    print(f"  Generating SDK ({mode_str} Mode)")
+     print(f"  project root : {project_root}")
+-    print(f"  build dir    : {build_dir}")
+     print(f"  sdk output   : {sdk_root}")
++    print(f"  targets      : {len(target_configs)} configuration(s)")
+     print(f"{'='*60}\n")
+ 
+-    if not build_dir.exists():
+-        print(f"[error] build_dir not found: {build_dir}\n  Run meson compile first.")
+-        sys.exit(1)
+-
+-    if not elf_p_dir.exists():
+-        print(f"[error] sensorhub.elf.p not found in build_dir")
+-        sys.exit(1)
+-
+     # 清除旧的 sdk 目录
+     if sdk_root.exists():
+         print(f"[clean] Removing existing sdk: {sdk_root}")
+         shutil.rmtree(sdk_root)
+     sdk_root.mkdir(parents=True)
+ 
+-    # ------------------------------------------------------------------
+-    # 0. 解析 config.mak
+-    # ------------------------------------------------------------------
+-    board   = cfg.get("board", "WATCHONE").lower()
+-    product = cfg.get("custom_product", "ASRMICRO_EVB").lower()
+-    mak_path = project_root / "config" / board / product / "config.mak"
+-    print(f"[0] Parsing config.mak: config/{board}/{product}/config.mak")
+-    mak_dict = parse_config_mak(mak_path)
+-    enabled  = enabled_configs(mak_dict)
+-    print(f"    {len(enabled)} CONFIG_*=y")
++    ensure_dir(sdk_libs_dir)
++    ensure_dir(sdk_objs_dir)
++
++    s_leaf_component_dirs: set[Path] = set()
++    s_opensource_comps: list[dict] = []
++    s_target_records: list[dict] = []
++
++    # 用于收集各 Target 候选文件的内存字典
++    target_objs_candidates: dict[str, dict[str, Path]] = {}
++    target_libs_candidates: dict[str, dict[str, Path]] = {}
+ 
+     # ------------------------------------------------------------------
+-    # 1. 从 meson.build 提取顶层 subdir（剔除 test）
++    # 0. 检查顶层 meson.build
+     # ------------------------------------------------------------------
+     meson_build = project_root / "meson.build"
+     subdirs = extract_subdirs(meson_build, SUBDIR_EXCLUDES)
+-    print(f"\n[1] meson.build subdirs (excl. test/sasos): {subdirs}")
++    print(f"[0] meson.build subdirs (excl. test/sasos): {subdirs}")
+ 
+     # ------------------------------------------------------------------
+-    # 2. config/ — 只拷贝 config/<board>/<product>/ 对应目录
++    # 步骤 1: [循环处理] 拷贝各 target 的 config/ 与 custom/ 源码，收集候选 .o 与 .a
+     # ------------------------------------------------------------------
+-    config_rel = f"config/{board}/{product}"
+-    config_src = project_root / config_rel
+-    config_dst = sdk_root / config_rel
+-    print(f"\n[2] Copying {config_rel}/ -> config/")
+-    copy_tree(config_src, config_dst, verbose=verbose)
++    print(f"\n[1] Copying Target Configurations & Custom Opensource Sources")
++    for idx, target in enumerate(target_configs, 1):
++        board   = target.get("board", "WATCHONE").lower()
++        product = target.get("custom_product", "ASRMICRO_EVB").lower()
++        target_key = f"{board}_{product}"
++
++        # 需求实现：优先使用 target["build_dir"]，不存在则沿用根目录的 build_dir
++        target_build_rel = target.get("build_dir") or root_build_rel
++        if not target_build_rel:
++            print(f"[error] No build_dir specified for target {board.upper()}_{product.upper()} and no global build_dir in root cfg.")
++            sys.exit(1)
++
++        build_dir = project_root / target_build_rel
++        elf_p_dir = build_dir / "sensorhub.elf.p"
++
++        print(f"\n  >>> Target [{idx}/{len(target_configs)}]: BOARD={board.upper()}, PRODUCT={product.upper()}")
++        print(f"      build_dir: {build_dir}")
++
++        # 检查构建产物是否存在；若不存在，尝试自动寻找脚本执行编译并等待完成
++        if not build_dir.exists() or not elf_p_dir.exists():
++            print(f"      [info] Build outputs not found for {board.upper()}_{product.upper()}, attempting to auto-build...")
++            build_sh = find_build_script(project_root, target, board, product)
++
++            if build_sh:
++                success = run_build_script(build_sh, project_root)
++                if not success:
++                    print(f"[error] Auto-build failed for {board.upper()}_{product.upper()}. Aborting.")
++                    sys.exit(1)
++            else:
++                print(f"[error] Build output not found and no matching build script in shell/ or tools/common/!")
++                print(f"        Expected build_dir: {build_dir}")
++                print(f"        Expected script   : shell/{board}_{product}.sh")
++                sys.exit(1)
++
++        # 编译完成后再次确认产物是否存在
++        if not build_dir.exists():
++            print(f"[error] build_dir still not found after build: {build_dir}")
++            sys.exit(1)
++
++        if not elf_p_dir.exists():
++            print(f"[error] sensorhub.elf.p still not found after build: {elf_p_dir}")
++            sys.exit(1)
++
++        # 1a. 拷贝 config/<board>/<product>/ 对应目录
++        config_rel = f"config/{board}/{product}"
++        config_src = project_root / config_rel
++        config_dst = sdk_root / config_rel
++        print(f"      Copying {config_rel}/ -> config/")
++        copy_tree(config_src, config_dst, verbose=verbose)
++
++        # 1b. 隔离处理开源组件源码 (放置在 custom/<board>/<product>/ 下)
++        opensource_comps = [c for c in target.get("opensource_components", []) if c.get("src_rel")]
++        has_opensource = bool(opensource_comps)
++        print(f"      opensource_components: {len(opensource_comps)}{'' if has_opensource else ' (none)'}")
++        custom_root = sdk_root / "custom" / f"{board}/{product}"
++        if has_opensource:
++            ensure_dir(custom_root)
++        s_opensource_comps.extend(opensource_comps)
++
++        for comp in opensource_comps:
++            rel_paths = get_src_rel_paths(comp)
++            if not rel_paths:
++                continue
+ 
+-    config_meson = project_root / "config" / "meson.build"
+-    if config_meson.exists():
+-        copy_file(config_meson, sdk_root / "config" / "meson.build", verbose=verbose)
++            first_src = project_root / rel_paths[0]
+ 
+-    # ------------------------------------------------------------------
+-    # 3. sdk/objs/ — 从 sensorhub.elf.p/ 拷贝，排除 version, config 及 opensource .o
+-    # ------------------------------------------------------------------
+-    print(f"\n[3] Collecting .o from sensorhub.elf.p/ -> sdk/objs/")
+-    ensure_dir(sdk_objs_dir)
++            if comp.get("dst_rel"):
++                dst_rel_clean = comp["dst_rel"].strip("/")
++                dst = custom_root / dst_rel_clean
++            else:
++                ctype = comp.get("type", "algo")
++                if ctype in ("sensor_drv", "driver"):
++                    src_parts = Path(rel_paths[0]).parts
++                    if first_src.is_file():
++                        category = src_parts[-3] if len(src_parts) >= 3 else "common"
++                        component_name = src_parts[-2]
++                    else:
++                        category = src_parts[-2] if len(src_parts) >= 2 else "common"
++                        component_name = src_parts[-1]
++                    dst = custom_root / "driver" / category / component_name
++                else:
++                    component_name = first_src.parent.name if first_src.is_file() else first_src.name
++                    dst = custom_root / ctype / component_name
+ 
+-    opensource_obj_set = get_opensource_obj_set(
+-        project_root, cfg.get("opensource_components", [])
+-    )
+-    config_obj_set = get_opensource_obj_set(
+-        project_root, [{"src_rel": "config"}]
+-    )
++            s_leaf_component_dirs.add(dst)
+ 
+-    obj_count = 0
+-    skip_config_count = 0
+-    skip_opensource_count = 0
++            # 拷贝源码 (支持单文件 / 多文件 / 目录)
++            comp_dirs = set()
++            for src_rel in rel_paths:
++                src = project_root / src_rel
++                if not src.exists():
++                    print(f"      [warn] src not found: {src_rel}")
++                    continue
+ 
+-    for obj in sorted(elf_p_dir.glob("*.o")):
+-        # 排除 version.c.o
+-        if VERSION_OBJ_PATTERN.match(obj.name):
+-            print(f"    skip version: {obj.name}")
+-            continue
++                if src.is_file():
++                    copy_file(src, dst / src.name, verbose=verbose)
++                    comp_dirs.add(src.parent)
++                else:
++                    copy_tree(src, dst, exclude_names={"meson.build", "meson.build.example"}, verbose=verbose)
++                    comp_dirs.add(src)
++
++            # 三级优先级处理 component meson.build (防止误抓根目录 meson.build)
++            valid_comp_dirs = {cd for cd in comp_dirs if cd != project_root}
++            is_pure_dir_comp = any((project_root / r).is_dir() for r in rel_paths)
++            has_example = any((cd / "meson.build.example").exists() for cd in valid_comp_dirs)
++            has_orig_meson = any((cd / "meson.build").exists() for cd in valid_comp_dirs)
++
++            if is_pure_dir_comp and has_example:
++                example_file = next(cd / "meson.build.example" for cd in valid_comp_dirs if (cd / "meson.build.example").exists())
++                copy_file(example_file, dst / "meson.build", verbose=verbose)
++                print(f"      [meson] copied meson.build.example -> {dst.relative_to(sdk_root)}/meson.build")
++            elif is_pure_dir_comp and has_orig_meson:
++                orig_file = next(cd / "meson.build" for cd in valid_comp_dirs if (cd / "meson.build").exists())
++                copy_file(orig_file, dst / "meson.build", verbose=verbose)
++                print(f"      [meson] copied original meson.build -> {dst.relative_to(sdk_root)}/meson.build")
++            else:
++                generate_clean_component_meson(dst)
+ 
+-        # 排除步骤 2 config 目录下的所有 .o 文件
+-        if obj.name in config_obj_set:
+-            print(f"    skip config: {obj.name}")
+-            skip_config_count += 1
+-            continue
++            # 复制三方预编译库 (支持伴随的 thin archive 目录 *.a.p)
++            for cd in comp_dirs:
++                comp_lib_dir = cd / "lib"
++                if comp_lib_dir.exists():
++                    for alib in sorted(comp_lib_dir.glob("*.a")):
++                        copy_lib_artifact(alib, sdk_libs_dir, verbose=verbose)
+ 
+-        # 排除开源组件目录/文件下的所有 .o 文件
+-        if obj.name in opensource_obj_set:
+-            print(f"    skip opensource: {obj.name}")
+-            skip_opensource_count += 1
+-            continue
++            # 算法同级头文件特殊处理
++            ctype = comp.get("type", "algo")
++            if ctype == "algo":
++                for cd in comp_dirs:
++                    parent_inc = (cd / ".." / "include").resolve()
++                    if parent_inc.exists():
++                        copy_tree(parent_inc, custom_root / "algo" / "include", include_exts={".h"}, verbose=verbose)
++
++        # 1c. 搜集该 Target 的候选 .o 列表 (排除开源 .o 与 config .o)
++        target_opensource_obj_set = get_opensource_obj_set(project_root, opensource_comps)
++        config_obj_set = get_opensource_obj_set(project_root, [{"src_rel": "config"}])
++        target_objs_candidates[target_key] = {}
++
++        if elf_p_dir.exists():
++            for obj in sorted(elf_p_dir.glob("*.o")):
++                if VERSION_OBJ_PATTERN.match(obj.name):
++                    continue
++                if obj.name in config_obj_set or obj.name in target_opensource_obj_set:
++                    continue
++                target_objs_candidates[target_key][obj.name] = obj
+ 
+-        copy_file(obj, sdk_objs_dir / obj.name, verbose=verbose)
+-        obj_count += 1
++        # 1d. 搜集该 Target 的候选 .a 静态库列表
++        target_opensource_src_rels = [src_rel for c in opensource_comps for src_rel in get_src_rel_paths(c)]
++        mak_dict = parse_config_mak(project_root / f"config/{board}/{product}" / "config.mak")
++        enabled = enabled_configs(mak_dict)
++        target_libs_candidates[target_key] = {}
+ 
+-    print(
+-        f"    copied {obj_count} .o "
+-        f"(skipped config={skip_config_count}, opensource={skip_opensource_count})"
+-    )
++        sasos_lib = project_root / "sasos" / board / "libsasos.a"
++        if sasos_lib.exists():
++            target_libs_candidates[target_key][get_lib_clean_name(sasos_lib)] = sasos_lib
++
++        for p in collect_build_libs(build_dir, target_opensource_src_rels):
++            if p.is_file():
++                target_libs_candidates[target_key][get_lib_clean_name(p)] = p
++
++        for p in collect_drv_libs(project_root, enabled, target_opensource_src_rels):
++            target_libs_candidates[target_key][get_lib_clean_name(p)] = p
++
++        for p in collect_libsensoralg_libs(project_root, build_dir, board, enabled, target_opensource_src_rels):
++            target_libs_candidates[target_key][get_lib_clean_name(p)] = p
++
++        # 暂存 Target 元数据
++        s_target_records.append({
++            "board": board,
++            "product": product,
++            "target_key": target_key,
++            "build_dir": build_dir,
++            "elf_p_dir": elf_p_dir,
++            "opensource_comps": opensource_comps,
++        })
+ 
+     # ------------------------------------------------------------------
+-    # 4. sdk/libs/ — 四路收集
++    # 步骤 2: [比对与分发] .o 对象文件 (相同放 sdk/objs/，差异放端点沙箱)
+     # ------------------------------------------------------------------
+-    print(f"\n[4] Collecting .a -> sdk/libs/")
+-    ensure_dir(sdk_libs_dir)
+-
+-    # 展开获取所有开源相对路径（支持单文件与列表）
+-    opensource_src_rels = []
+-    for c in cfg.get("opensource_components", []):
+-        opensource_src_rels.extend(get_src_rel_paths(c))
++    print(f"\n[2] Comparing & distributing .o objects across targets...")
++    common_objs, diff_objs_per_target = compare_and_classify_artifacts(target_objs_candidates)
++    print(f"    Common .o (in sdk/objs/): {len(common_objs)}")
+ 
+-    # 4a. sasos 预编译库：sasos/<board>/libsasos.a
+-    sasos_lib = project_root / "sasos" / board / "libsasos.a"
+-    if sasos_lib.exists():
+-        copy_file(sasos_lib, sdk_libs_dir / sasos_lib.name, verbose=verbose)
+-        print(f"    [sasos]       {sasos_lib.relative_to(project_root)}")
+-    else:
+-        print(f"    [warn] sasos lib not found: {sasos_lib.relative_to(project_root)}")
+-
+-    # 4b. build_dir 递归编译产物 lib*.a（排除 test、opensource 源码目录）
+-    build_libs = collect_build_libs(build_dir, opensource_src_rels)
+-    for p in build_libs:
+-        dst = sdk_libs_dir / p.name
+-        if p.is_dir():
+-            copy_tree(p, dst, verbose=verbose)
+-        else:
+-            copy_file(p, dst, verbose=verbose)
+-    print(f"    [build libs]  {len(build_libs)} artifacts: {[p.name for p in build_libs]}")
++    # 拷贝公共 .o 到公共仓 sdk/objs/
++    if common_objs:
++        ensure_dir(sdk_objs_dir)
++        for o_name, o_path in common_objs.items():
++            copy_file(o_path, sdk_objs_dir / o_name, verbose=verbose)
+ 
+-    # 4c. sensor_drv 驱动自带 .a（由 config.mak 控制）
+-    drv_libs = collect_drv_libs(project_root, enabled, opensource_src_rels)
+-    for p in drv_libs:
+-        copy_file(p, sdk_libs_dir / p.name, verbose=verbose)
+-    print(f"    [drv libs]    {len(drv_libs)} files")
++    # ------------------------------------------------------------------
++    # 步骤 3: [比对与分发] .a 静态库 (相同放 sdk/libs/，差异放端点沙箱，支持 thin archive)
++    # ------------------------------------------------------------------
++    print(f"\n[3] Comparing & distributing .a libraries across targets...")
++    common_libs, diff_libs_per_target = compare_and_classify_artifacts(target_libs_candidates)
++    print(f"    Common .a (in sdk/libs/): {list(common_libs.keys())}")
+ 
+-    # 4d. libsensoralg 预编译库：lib/<board>_sensoralg_riscv/*.a
+-    libsensoralg_libs = collect_libsensoralg_libs(project_root, build_dir, board, enabled, opensource_src_rels)
+-    for p in libsensoralg_libs:
+-        copy_file(p, sdk_libs_dir / p.name, verbose=verbose)
+-    print(f"    [libsensoralg] {len(libsensoralg_libs)} files")
++    # 拷贝公共 .a 到公共仓 sdk/libs/ (自动同步拷贝 *.a.p 目录)
++    if common_libs:
++        ensure_dir(sdk_libs_dir)
++        for lib_name, lib_path in common_libs.items():
++            copy_lib_artifact(lib_path, sdk_libs_dir, verbose=verbose)
+ 
+     # ------------------------------------------------------------------
+-    # 5. sdk/include/ — 按 INCLUDE_MAP 拷贝头文件 (剔除开源目录下的 .h)
++    # 步骤 3.1: 拷贝各 Target 私有差异文件并生成 sdk/<board>/<product>/meson.build 清单
+     # ------------------------------------------------------------------
+-    print(f"\n[5] Copying headers -> sdk/include/")
++    print(f"\n[3.1] Generating target manifests & distributing differential binaries")
++    for rec in s_target_records:
++        board = rec["board"]
++        product = rec["product"]
++        target_key = rec["target_key"]
++
++        # 端点专属目录：sdk/<board>/<product>/
++        target_sdk_dir  = sdk_sdk_dir / board / product
++        target_objs_dir = target_sdk_dir / "objs"
++        target_libs_dir = target_sdk_dir / "libs"
++        ensure_dir(target_sdk_dir)
++
++        # 3.1a 拷贝端点专属差异化 .o (如有)
++        target_diff_objs = diff_objs_per_target.get(target_key, {})
++        if target_diff_objs:
++            ensure_dir(target_objs_dir)
++            for o_name, o_path in target_diff_objs.items():
++                copy_file(o_path, target_objs_dir / o_name, verbose=verbose)
++
++        # 3.1b 拷贝端点专属差异化 .a (如有，自动同步拷贝 *.a.p 目录)
++        target_diff_libs = diff_libs_per_target.get(target_key, {})
++        if target_diff_libs:
++            ensure_dir(target_libs_dir)
++            for lib_name, lib_path in target_diff_libs.items():
++                copy_lib_artifact(lib_path, target_libs_dir, verbose=verbose)
++
++        # 3.1c 生成该 Target 专属的 sdk/<board>/<product>/meson.build 清单
++        manifest_lines = [f"# Auto-generated manifest for {board}/{product}\n"]
++
++        # 1) 关联公共 .o (来自 sdk/objs/)
++        target_all_objs = target_objs_candidates.get(target_key, {})
++        needed_common_objs = [o for o in target_all_objs if o in common_objs]
++        if needed_common_objs:
++            objs_list_str = ",\n  ".join(f"'../../objs/{o}'" for o in sorted(needed_common_objs))
++            manifest_lines.append(f"sdk_objs += files(\n  {objs_list_str}\n)\n\n")
++
++        # 2) 关联私有差异 .o (来自本地 objs/)
++        if target_diff_objs:
++            diff_objs_str = ",\n  ".join(f"'objs/{o}'" for o in sorted(target_diff_objs.keys()))
++            manifest_lines.append(f"sdk_objs += files(\n  {diff_objs_str}\n)\n\n")
++
++        # 3) 关联公共静态库 (来自 sdk/libs/)
++        target_all_libs = target_libs_candidates.get(target_key, {})
++        needed_common_libs = [l for l in target_all_libs if l in common_libs]
++        if needed_common_libs:
++            manifest_lines.append("global_lib_dir = meson.current_source_dir() / '../../libs'\n")
++            common_list_str = ", ".join(f"'{l}'" for l in sorted(needed_common_libs))
++            manifest_lines.append(f"foreach l : [{common_list_str}]\n  combined_dependencies += c.find_library(l, dirs: global_lib_dir)\nendforeach\n\n")
++
++        # 4) 关联私有差异静态库 (来自本地 libs/)
++        if target_diff_libs:
++            manifest_lines.append("local_lib_dir = meson.current_source_dir() / 'libs'\n")
++            diff_list_str = ", ".join(f"'{l}'" for l in sorted(target_diff_libs.keys()))
++            manifest_lines.append(f"foreach l : [{diff_list_str}]\n  combined_dependencies += c.find_library(l, dirs: local_lib_dir)\nendforeach\n\n")
++
++        (target_sdk_dir / "meson.build").write_text("".join(manifest_lines), encoding="utf-8")
++        print(f"    generated manifest: sdk/{board}/{product}/meson.build (common_objs={len(needed_common_objs)}, diff_objs={len(target_diff_objs)}, common_libs={len(needed_common_libs)}, diff_libs={len(target_diff_libs)})")
+ 
+-    # 仅收集开源组件中属于“目录”的相对路径（排除单个文件配置）
++    # ------------------------------------------------------------------
++    # 步骤 4: [单次拷贝] 头文件 -> sdk/include/ (完整保留所有 .h)
++    # ------------------------------------------------------------------
++    print(f"\n[4] Copying headers -> sdk/include/")
+     opensource_dir_rels = []
+-    for c in cfg.get("opensource_components", []):
++    for c in s_opensource_comps:
+         for src_rel in get_src_rel_paths(c):
+             p = project_root / src_rel
+             if p.is_dir():
+                 opensource_dir_rels.append(src_rel)
+ 
+-    # 路径过滤回调函数
+     def _is_opensource_header(item: Path) -> bool:
+         item_rel = item.relative_to(project_root).as_posix()
+         return is_opensource_path(item_rel, opensource_dir_rels)
+@@ -682,126 +953,14 @@ def generate_sdk(project_root: Path, cfg: dict, config_path: Path, verbose: bool
+         )
+ 
+     # ------------------------------------------------------------------
+-    # 6. custom/ — opensource_components
++    # 步骤 5: [单次拷贝] 根目录构建文件、tools/ 与 Shell 构建脚本
+     # ------------------------------------------------------------------
+-    print(f"\n[6] Copying opensource_components -> custom/")
+-    custom_root = sdk_root / "custom"
+-    ensure_dir(custom_root)
+-
+-    opensource_comps = [
+-        c for c in cfg.get("opensource_components", []) if c.get("src_rel")
+-    ]
+-    has_opensource = bool(opensource_comps)
+-    print(f"    opensource_components: {len(opensource_comps)}{'' if has_opensource else ' (none)'}")
+-
+-    # 记录所有真正的组件叶子目录（避免被后续容器 meson.build 覆写）
+-    leaf_component_dirs: set[Path] = set()
+-
+-    for comp in opensource_comps:
+-        rel_paths = get_src_rel_paths(comp)
+-        if not rel_paths:
+-            continue
++    print(f"\n[5] Copying root files & tools/")
++    # config_meson = project_root / "config" / "meson.build"
++    # if config_meson.exists():
++    #     copy_file(config_meson, sdk_root / "config" / "meson.build", verbose=verbose)
++    copy_tree(project_root / "config", sdk_root / "config", max_depth=1, verbose=verbose)
+ 
+-        # ==============================================================
+-        # 1. 确定目标放置路径 dst (统一收拢在 sdk/custom/ 下)
+-        # ==============================================================
+-        first_src = project_root / rel_paths[0]
+-
+-        if comp.get("dst_rel"):
+-            # 显式指定了 dst_rel (例: "common" 或 "custom/driver/msensor/qmc6308")
+-            dst_rel_clean = comp["dst_rel"].strip("/")
+-            target_rel = dst_rel_clean if dst_rel_clean.startswith("custom/") else f"custom/{dst_rel_clean}"
+-            dst = sdk_root / target_rel
+-        else:
+-            # 未指定 dst_rel，按默认 ctype 约定规则推导
+-            ctype = comp.get("type", "algo")
+-            if ctype in ("sensor_drv", "driver"):
+-                src_parts = Path(rel_paths[0]).parts
+-                if first_src.is_file():
+-                    category = src_parts[-3] if len(src_parts) >= 3 else "common"
+-                    component_name = src_parts[-2]
+-                else:
+-                    category = src_parts[-2] if len(src_parts) >= 2 else "common"
+-                    component_name = src_parts[-1]
+-                dst = custom_root / "driver" / category / component_name
+-            else:
+-                component_name = first_src.parent.name if first_src.is_file() else first_src.name
+-                dst = custom_root / ctype / component_name
+-
+-        # 标记当前目录为组件叶子节点
+-        leaf_component_dirs.add(dst)
+-
+-        # ==============================================================
+-        # 2. 拷贝源码 (支持单文件 / 多文件 / 目录)
+-        # ==============================================================
+-        comp_dirs = set()
+-        for src_rel in rel_paths:
+-            src = project_root / src_rel
+-            if not src.exists():
+-                print(f"    [warn] src not found: {src_rel}")
+-                continue
+-
+-            if src.is_file():
+-                copy_file(src, dst / src.name, verbose=verbose)
+-                comp_dirs.add(src.parent)
+-            else:
+-                copy_tree(src, dst, exclude_names={"meson.build", "meson.build.example"}, verbose=verbose)
+-                comp_dirs.add(src)
+-
+-        # ==============================================================
+-        # 3. 处理 component 的 meson.build (三级优先级)
+-        # ==============================================================
+-        has_example = any((cd / "meson.build.example").exists() for cd in comp_dirs)
+-        has_orig_meson = any((cd / "meson.build").exists() for cd in comp_dirs)
+-
+-        if has_example:
+-            # 优先级 1：如果有专门为 SDK 准备的样例，优先使用
+-            example_file = next(cd / "meson.build.example" for cd in comp_dirs if (cd / "meson.build.example").exists())
+-            copy_file(example_file, dst / "meson.build", verbose=verbose)
+-            print(f"    [meson] copied meson.build.example -> {dst.relative_to(sdk_root)}/meson.build")
+-
+-        elif has_orig_meson:
+-            # 优先级 2：如果原开源目录自带 meson.build，直接原样拷贝，不重新生成！
+-            orig_file = next(cd / "meson.build" for cd in comp_dirs if (cd / "meson.build").exists())
+-            copy_file(orig_file, dst / "meson.build", verbose=verbose)
+-            print(f"    [meson] copied original meson.build -> {dst.relative_to(sdk_root)}/meson.build")
+-
+-        else:
+-            # 优先级 3：兜底机制，源目录既没有 meson.build 也没有 example 时才自动生成
+-            generate_clean_component_meson(dst)
+-
+-        # ==============================================================
+-        # 4. 拷贝组件预编译库 (如果存在 comp_dir/lib/*.a -> sdk/libs/)
+-        # ==============================================================
+-        for cd in comp_dirs:
+-            comp_lib_dir = cd / "lib"
+-            if comp_lib_dir.exists():
+-                for alib in sorted(comp_lib_dir.glob("*.a")):
+-                    copy_file(alib, sdk_libs_dir / alib.name, verbose=verbose)
+-                    print(f"    [comp-lib] {cd.relative_to(project_root)}/lib/{alib.name} -> sdk/libs/")
+-
+-        # ==============================================================
+-        # 5. 特殊分类处理 (算法同级头文件)
+-        # ==============================================================
+-        ctype = comp.get("type", "algo")
+-        if ctype == "algo":
+-            for cd in comp_dirs:
+-                parent_inc = (cd / ".." / "include").resolve()
+-                if parent_inc.exists():
+-                    copy_tree(parent_inc, sdk_root / "custom" / "algo" / "include", include_exts={".h"}, verbose=verbose)
+-                    print(f"    [algo/include] from {parent_inc.relative_to(project_root)}")
+-
+-        print(f"    {rel_paths} -> {dst.relative_to(sdk_root)}")
+-
+-    # ------------------------------------------------------------------
+-    # 6.a 自底向上递归自动生成所有父级容器目录的 meson.build
+-    # ------------------------------------------------------------------
+-    generate_container_meson_builds(custom_root, leaf_component_dirs)
+-
+-    # ------------------------------------------------------------------
+-    # 7. 根目录文件 + meson.build + tools/ + prebuilts/
+-    # ------------------------------------------------------------------
+-    print(f"\n[7] Copying root files & meson.build")
+     for rel in ROOT_FILES:
+         src = project_root / rel
+         if src.exists():
+@@ -814,13 +973,17 @@ def generate_sdk(project_root: Path, cfg: dict, config_path: Path, verbose: bool
+         copy_file(release_meson, sdk_root / "meson.build", verbose=verbose)
+         print(f"    meson.build  <- tools/common/meson.build")
+ 
+-    script_name = f"make_{board}_{product}.sh"
+-    release_shell = project_root / "tools" / "common" / script_name
+-    if release_shell.exists():
+-        copy_file(release_shell, sdk_root / release_shell.name, verbose=verbose)
+-        print(f"    build script  <- {release_shell.relative_to(project_root)}")
+-    else:
+-        print(f"    [warn] build script not found: {script_name}")
++    # 拷贝各个 Target 对应的构建 Shell 脚本
++    for target in target_configs:
++        board   = target.get("board", "WATCHONE").lower()
++        product = target.get("custom_product", "ASRMICRO_EVB").lower()
++        script_name = f"make_{board}_{product}.sh"
++        release_shell = project_root / "tools" / "common" / script_name
++        if release_shell.exists():
++            copy_file(release_shell, sdk_root / release_shell.name, verbose=verbose)
++            print(f"    build script  <- {release_shell.relative_to(project_root)}")
++        else:
++            print(f"    [warn] build script not found: {script_name}")
+ 
+     src = project_root / TOOLS_SRC
+     if src.exists():
+@@ -830,6 +993,17 @@ def generate_sdk(project_root: Path, cfg: dict, config_path: Path, verbose: bool
+     if src.exists():
+         copy_tree(src, sdk_root / PREBUILTS_SRC, verbose=verbose)
+ 
++    # ------------------------------------------------------------------
++    # 步骤 6: 自底向上递归自动生成 custom/ 下各级容器目录的 meson.build
++    # ------------------------------------------------------------------
++    for target in target_configs:
++        board   = target.get("board", "WATCHONE").lower()
++        product = target.get("custom_product", "ASRMICRO_EVB").lower()
++        target_custom_root = sdk_root / "custom" / f"{board}/{product}"
++        if target_custom_root.exists():
++            print(f"\n[6] Generating container meson.builds in {target_custom_root.relative_to(sdk_root)}")
++            generate_container_meson_builds(target_custom_root, s_leaf_component_dirs)
++
+     # ------------------------------------------------------------------
+     print(f"\n{'='*60}")
+     print(f"  Done: {sdk_root}")
+@@ -843,7 +1017,7 @@ def generate_sdk(project_root: Path, cfg: dict, config_path: Path, verbose: bool
+ def main():
+     parser = argparse.ArgumentParser(
+         prog="generate_sdk.py",
+-        description="Generate SensorHub SDK from a built project",
++        description="Generate SensorHub SDK from built project(s)",
+     )
+     parser.add_argument("project_root", nargs="?", default=None,
+                         help="Project root (default: ../../ relative to this script)")
+diff --git a/tools/common/meson.build b/tools/common/meson.build
+index 6a7f17d..eb2f46e 100644
+--- a/tools/common/meson.build
++++ b/tools/common/meson.build
+@@ -3,19 +3,21 @@ project('sensorhub', 'c',
+   default_options: ['warning_level=3', 'buildtype=debug', 'b_staticpic=false']
+ )
+ 
++compiler_c = meson.get_compiler('c')
++
+ #eg: meson setup '-Dc_args=-DVERSION=shub-v1.0.1@33333 -DBOARD=WATCHONE' --cross-file riscv-none-elf.txt out
+-build_version = meson.get_compiler('c').get_define('VERSION')
+-board = meson.get_compiler('c').get_define('BOARD')
++build_version = compiler_c.get_define('VERSION')
++board = compiler_c.get_define('BOARD')
+ message('build VERSION: ' + build_version + ', BOARD: ' + board)
+ 
+-alg = meson.get_compiler('c').get_define('ALG')
++alg = compiler_c.get_define('ALG')
+ message('alg='+alg)
+ 
+ keyval = import('keyval')
+ ss = import('sourceset')
+ #fs = import('fs')
+ 
+-c = meson.get_compiler('c')
++src_ss = ss.source_set()
+ combined_dependencies = []
+ all_inc = []
+ 
+@@ -27,7 +29,7 @@ cfi_flags += ['-DDEBUG_ASSERT_VERBOSE']
+ # especially after deep nested calls (A→A1→A2...). Critical with -ftrivial-auto-var-init=pattern.
+ cfi_flags += ['-ftrivial-auto-var-init=pattern']
+ 
+-custom_product = meson.get_compiler('c').get_define('CUSTOM_PRODUCT')
++custom_product = compiler_c.get_define('CUSTOM_PRODUCT')
+ if custom_product == ''
+   custom_product = 'ASRMICRO_EVB'
+   message('CUSTOM_PRODUCT is undefined, use default value='+custom_product)
+@@ -114,8 +116,8 @@ add_global_arguments(cfi_flags ,language : 'c')
+ add_project_arguments('-Ofast', language : 'c')
+ 
+ #####
+-RAM_BASE = meson.get_compiler('c').get_define('RAM_BASE')
+-RAM_SIZE = meson.get_compiler('c').get_define('RAM_SIZE')
++RAM_BASE = compiler_c.get_define('RAM_BASE')
++RAM_SIZE = compiler_c.get_define('RAM_SIZE')
+ 
+ source_ld_script = meson.current_source_dir() / 'sensorhub.lds'
+ target_ld_script = 'sensorhub.ld'
+@@ -150,6 +152,7 @@ inc = include_directories(
+   'sdk/include/component/include',
+   'sdk/include/interface',
+   'sdk/include/libsensoralg',
++  'sdk/include/libsensoralg/include',
+   'sdk/include/rpc/include',
+   'sdk/include/sasos',
+   'sdk/include/sasos/sasos',
+@@ -178,45 +181,22 @@ combined_dependencies += [config_dep]
+ #all_inc += [inc]
+ #all_inc += [board_inc]
+ 
+-src_ss = ss.source_set()
+-
+ src_ss.add(files(meson.current_build_dir() / 'version.c'))
+ 
+ # (Meson requires an absolute path for find_library().)
+-subdir('custom')
++#subdir(config_dir_name)
++custom_dir_name = 'custom/' + board.to_lower() + '/' + custom_product.to_lower()
++subdir(custom_dir_name)
+ 
+ src_ss = src_ss.apply(config_data, strict: false)
+ 
+-find_prog = find_program('find', required: false)
+-if find_prog.found()
+-  obj_files_cmd = run_command('find', meson.current_source_dir() / 'sdk/objs', '-name', '*.o', check: true)
+-  obj_files = obj_files_cmd.stdout().strip().split('\n')
+-
+-  # Discover all *.a in sdk/libs and add them via find_library so they
+-  # land inside Meson's --start-group/--end-group together with the
+-  # custom algo deps. This lets the linker resolve mutual references
+-  # between sdk objs, sdk prebuilt libs, and custom algo libs.
+-  lib_files_cmd = run_command('find', meson.current_source_dir() / 'sdk/libs',
+-                              '-maxdepth', '1', '-name', '*.a', check: true)
+-  sdk_lib_paths = lib_files_cmd.stdout().strip().split('\n')
+-  sdk_lib_dir   = meson.current_source_dir() / 'sdk/libs'
+-
+-  foreach p : sdk_lib_paths
+-    if p != ''
+-      # basename: /abs/path/libfoo_bar.a -> libfoo_bar.a
+-      basename = p.split('/')[-1]
+-      # strip 'lib' prefix and '.a' suffix -> foo_bar
+-      libname  = basename.substring(3).replace('.a', '')
+-      combined_dependencies += c.find_library(libname, dirs: sdk_lib_dir)
+-    endif
+-  endforeach
+-else
+-  obj_files = []
+-endif
++sdk_objs = []
++target_custom_subdir = 'sdk' / board.to_lower() / custom_product.to_lower()
++subdir(target_custom_subdir)
+ 
+ sensorhub_elf = executable('sensorhub.elf',
+   src_ss.sources(),
+-  objects: obj_files,
++  objects: sdk_objs,
+   include_directories : all_inc,
+   dependencies : combined_dependencies,
+   link_args : link_args
+diff --git a/tools/common/sdk_config_multi.json b/tools/common/sdk_config_multi.json
+new file mode 100644
+index 0000000..f7a96d1
+--- /dev/null
++++ b/tools/common/sdk_config_multi.json
+@@ -0,0 +1,59 @@
++{
++  "sdk_target_path": "out/release",
++  "configs": [
++    {
++      "board":           "WATCHONE",
++      "custom_product":  "EPICAIGO_WATCH",
++      "build_dir":       "out/build/watchone_evb_epicaigo",
++      "opensource_components": [
++        {
++          "type": "algo",
++          "src_rel": "libsensoralg/custom/epicaigo/fall_detection"
++        },
++        {
++          "type": "algo",
++          "src_rel": "libsensoralg/custom/epicaigo/twotap"
++        },
++        {
++          "type": "rpc",
++          "src_rel": "rpc/custom"
++        },
++        {
++          "type": "sensor_drv",
++          "src_rel": "sensor_drv/msensor/qmc6308"
++        }
++      ]
++    },
++    {
++      "board":           "WATCHONE",
++      "custom_product":  "SHOKZ_WATCH",
++      "build_dir":       "out/build/watchone_evb_shokz",
++      "opensource_components": [
++        {
++          "type": "algo",
++          "src_rel": "libsensoralg/custom/epicaigo/fall_detection"
++        },
++        {
++          "type": "algo",
++          "src_rel": "libsensoralg/custom/epicaigo/twotap"
++        },
++        {
++          "type": "sensor_drv",
++          "src_rel": "sensor_drv/gsensor/lsm6dsv"
++        },
++        {
++          "type": "sensor_drv",
++          "src_rel": "sensor_drv/gsensor/kx122"
++        },
++        {
++          "type": "sensor_drv",
++          "src_rel": "sensor_drv/vadsensor/vad"
++        },
++        {
++          "type": "sensor_drv",
++          "src_rel": "sensor_drv/hr_sensor/max86174"
++        }
++      ]
++    }
++  ]
++}
+diff --git a/watchhal/hrv_24h/meson.build b/watchhal/hrv_24h/meson.build
+index 9119992..f65b417 100644
+--- a/watchhal/hrv_24h/meson.build
++++ b/watchhal/hrv_24h/meson.build
+@@ -1,4 +1,4 @@
+-hrv_ss.add(files(
++hrv_24h_ss.add(files(
+   'hrv_24h.c',
+   'hrv_24h_common.c',
+ ))
+diff --git a/watchhal/meson.build b/watchhal/meson.build
+index 76bd352..ebc7cab 100644
+--- a/watchhal/meson.build
++++ b/watchhal/meson.build
+@@ -1,3 +1,5 @@
++watchhal_ss = ss.source_set()
++
+ blood_glucose_ss = ss.source_set()
+ blood_pressure_ss = ss.source_set()
+ heart_ss = ss.source_set()
+@@ -22,6 +24,7 @@ watchhal_ss.add_all(when: 'CONFIG_RR_ALGO',   if_true: rr_ss)
+ watchhal_ss.add_all(when: 'CONFIG_HRV_ALGO',  if_true: hrv_24h_ss)
+ watchhal_ss.add_all(sensorhub_24h_ss)
+ 
++src_ss.add_all(when: 'CONFIG_24H_MONITOR', if_true: watchhal_ss)
+ all_inc += include_directories(
+   '.',
+-)
+\ No newline at end of file
++)
+-- 
+2.43.0
+

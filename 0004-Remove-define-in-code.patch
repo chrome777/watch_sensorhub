@@ -1,0 +1,3967 @@
+From 56f19eec5432559a49e7ede6537474412a3deba3 Mon Sep 17 00:00:00 2001
+From: zhonghuiwu <zhonghuiwu@asrmicro.com>
+Date: Thu, 24 Sep 2026 18:28:22 +0800
+Subject: [PATCH 4/4] Remove define in code
+
+Change-Id: Ib079cfee461e8e967cafe15dc9b1ca0ef0dd1c9f
+Signed-off-by: zhonghuiwu <zhonghuiwu@asrmicro.com>
+---
+ libsensoralg/activity_recognizer/meson.build  |   4 +-
+ .../sensor_activity_recognizer_api.c          |   3 -
+ libsensoralg/common_step_counter_api.c        |   8 +-
+ libsensoralg/common_step_counter_api.h        |  10 +-
+ .../src/sensor_activity_recognizer_api.c      |   5 +-
+ .../src/sensor_fall_detection_api.c           |  30 ++-
+ .../twotap/src/sensor_twotap_detection_api.c  |   2 -
+ libsensoralg/fall_detection/meson.build       |   4 +-
+ .../sensor_fall_detection_api.c               |  17 +-
+ libsensoralg/meson.build                      | 222 +++++------------
+ libsensoralg/sensor_3in1_api.c                |   2 -
+ libsensoralg/sensor_accel_gyro_mag_api.c      |  14 +-
+ libsensoralg/sensor_algo_api_private.h        |   2 +
+ libsensoralg/sensor_als_api.c                 |   3 -
+ libsensoralg/sensor_baro_api.c                |   2 -
+ libsensoralg/sensor_blood_glucose_api.c       |  83 +++----
+ libsensoralg/sensor_blood_pressure_api.c      |  78 +++---
+ libsensoralg/sensor_compass_api.c             |   2 -
+ libsensoralg/sensor_elliptical_rowing_api.c   |  48 ++--
+ libsensoralg/sensor_gesture_recognizer_api.c  |   3 +-
+ .../sensor_handwashing_detection_api.c        |  82 +++----
+ libsensoralg/sensor_heartrate_api.c           | 194 +++------------
+ libsensoralg/sensor_heartrate_api.h           |  14 +-
+ libsensoralg/sensor_orientation_api.c         |   2 -
+ libsensoralg/sensor_ps_api.c                  |   2 -
+ libsensoralg/sensor_sound_recognition_api.c   |  93 ++++---
+ libsensoralg/sensor_swimming_analysis_api.c   |  49 ++--
+ libsensoralg/sensor_temperature_api.c         |   2 -
+ libsensoralg/sensor_tilt_api.c                |   2 -
+ libsensoralg/sensor_uv_api.c                  |   2 -
+ libsensoralg/sensor_vad_raw_api.c             |   3 +-
+ libsensoralg/sensor_wakeup_api.c              |   2 -
+ libsensoralg/sleep/meson.build                |   5 +-
+ libsensoralg/sleep/sleep.c                    |   4 -
+ libsensoralg/sleep/sleep.h                    |  14 +-
+ libsensoralg/twotap/meson.build               |   4 +-
+ .../twotap/sensor_twotap_detection_api.c      |   2 -
+ meson.build                                   |   1 +
+ rpc/sensorhub_rpc_server.c                    |  29 +--
+ sensor.c                                      | 211 ++++++++--------
+ sensor_drv/hr_sensor/hr_sensor_list.c         |  69 ++++++
+ sensor_drv/hr_sensor/hr_sensor_list.h         |  20 +-
+ sensor_drv/hr_sensor/meson.build              |   8 +-
+ .../hr_sensor/vc9213/vc921x_driver_config.h   |  18 +-
+ sensor_drv/meson.build                        |  24 +-
+ sensor_drv/vadsensor/vad_sensor_list.c        |   2 +
+ sensorhub.c                                   | 229 ++++++++----------
+ watchhal/blood_glucose/blood_glucose.c        |   3 +-
+ watchhal/blood_glucose/blood_glucose.h        |  12 +-
+ watchhal/blood_pressure/blood_pressure.c      |   1 +
+ watchhal/blood_pressure/blood_pressure.h      |   4 -
+ watchhal/heart/heart.c                        |   3 +-
+ watchhal/hrv_24h/hrv_24h.c                    |   1 +
+ watchhal/meson.build                          |  47 ++--
+ watchhal/oxygen/oxygen.c                      |   3 +-
+ watchhal/rr/rr.c                              |   3 +-
+ watchhal/sensorhub_24h/sensorhub_24h_task.h   |  22 +-
+ watchhal/sensorhub_24h/sensorhub_pressure.c   |  14 ++
+ watchhal/sensorhub_24h/sensorhub_pressure.h   |   2 +-
+ .../sensorhub_24h/sensorhub_pressure_common.h |   6 +
+ watchhal/sensorhub_24h/sensorhub_task.c       |  46 ++++
+ watchhal/sensorhub_24h/sensorhub_task.h       |  26 +-
+ watchhal/sensorhub_24h_api.h                  |   1 +
+ 63 files changed, 838 insertions(+), 985 deletions(-)
+
+diff --git a/libsensoralg/activity_recognizer/meson.build b/libsensoralg/activity_recognizer/meson.build
+index b9fb2f3..cc278b7 100644
+--- a/libsensoralg/activity_recognizer/meson.build
++++ b/libsensoralg/activity_recognizer/meson.build
+@@ -27,4 +27,6 @@ activity_recognizer_dep = declare_dependency(
+   dependencies: [config_dep, sasos_dep, component_dep]
+ )
+ 
+-combined_dependencies += [activity_recognizer_dep]
+\ No newline at end of file
++if config_data.get('CONFIG_ALG_ACTIVITY_RECOGNIZER', 0) == 1
++  combined_dependencies += [activity_recognizer_dep]
++endif
+diff --git a/libsensoralg/activity_recognizer/sensor_activity_recognizer_api.c b/libsensoralg/activity_recognizer/sensor_activity_recognizer_api.c
+index 5ca611a..221966f 100644
+--- a/libsensoralg/activity_recognizer/sensor_activity_recognizer_api.c
++++ b/libsensoralg/activity_recognizer/sensor_activity_recognizer_api.c
+@@ -6,7 +6,6 @@
+ #endif
+ #include "sleep/sleep.h"
+ 
+-#ifdef CONFIG_ALG_ACTIVITY_RECOGNIZER
+ 
+ static sensor_algo_activity_recognizer_external_ops_t activity_recognizer_external_ops;
+ 
+@@ -333,5 +332,3 @@ bool get_sensor_algo_activity_recognizer_is_sleeping(void)
+     }
+     return is_sleeping;
+ }
+-
+-#endif /* CONFIG_ALG_ACTIVITY_RECOGNIZER */
+diff --git a/libsensoralg/common_step_counter_api.c b/libsensoralg/common_step_counter_api.c
+index 3cfd260..348f1b6 100644
+--- a/libsensoralg/common_step_counter_api.c
++++ b/libsensoralg/common_step_counter_api.c
+@@ -1,9 +1,9 @@
+ #include "common_step_counter_api.h"
+ #include "sensor_algo_api.h"
+ #include "sensor_activity_recognizer_api.h"
+-#include "sleep.h"
++#include "sleep/sleep.h"
++
+ 
+-#ifdef ALGO_SUPPORT_STEP_FUNC
+ #define CALLBACK_PERIOD_MS_WHEN_LIGHT_OFF  (10 * 60 * 1000);//10min,单位ms
+ struct sensor_dat_point_t temp_step_data;
+ #define STEP_BUF_SIZE_MAX    256
+@@ -303,12 +303,11 @@ void common_algo_step_counter_out(void *data)
+         step_count_in_sleeping++;
+         SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "this_is_step %d, step_count_in_sleeping %d\n ", (int)(algo_data->step), step_count_in_sleeping);
+         if (step_count_in_sleeping >= MAX_STEP_COUNT_IN_SLEEPING) {
+-#ifdef CONFIG_ALG_SLEEP_INTEGRATION
+             struct sensor_dat_point_t activity_data = { 0 };
+             activity_data.axis = SingleAxisSensorEvent;
+             activity_data.fdata = DATA_MANAGER_ACTIVITY_TYPE_STEP_COUNTER_SLEEP_END;
+             wt_update_motion_state(&activity_data);
+-#endif
++
+             sensor_algo_activity_recognizer_cleanup_api(AsrActiRecog);
+             sensor_algo_activity_recognizer_init_api(AsrActiRecog);
+             step_count_in_sleeping = 0;
+@@ -448,4 +447,3 @@ void common_algo_step_process(SensorType type, void *data, uint32_t size)
+         //last_timestamp = sensordataf.timestamp;
+     }
+ }
+-#endif
+diff --git a/libsensoralg/common_step_counter_api.h b/libsensoralg/common_step_counter_api.h
+index c6bbf03..76f3cc7 100644
+--- a/libsensoralg/common_step_counter_api.h
++++ b/libsensoralg/common_step_counter_api.h
+@@ -21,12 +21,18 @@ void common_algo_step_detector_out(int32_t data);
+ void common_algo_step_tsrb_init(Sensor_Item *item);
+ void common_step_counter_device_register(SensorDevice *dev);
+ void common_sync_step_statistics(uint32_t step);
+-void common_algo_step_send_to_app_at_once(void);
+ bool is_sport_running(SensorType type);
+ uint32_t common_algo_get_period_for_callback(void);
+-void common_sync_step_to_algo(uint32_t step);
+ 
+ 
++#if defined(__LIBSENSORALG_BUILD__) || defined ALGO_SUPPORT_STEP_FUNC
++void common_algo_step_send_to_app_at_once(void);
++void common_sync_step_to_algo(uint32_t step);
++#else
++static inline void common_algo_step_send_to_app_at_once(void) {}
++static inline void common_sync_step_to_algo(uint32_t step) { (void)step; }
++#endif
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/libsensoralg/custom/epicaigo/activity_recognizer/src/sensor_activity_recognizer_api.c b/libsensoralg/custom/epicaigo/activity_recognizer/src/sensor_activity_recognizer_api.c
+index 3dcbe83..5010aa7 100644
+--- a/libsensoralg/custom/epicaigo/activity_recognizer/src/sensor_activity_recognizer_api.c
++++ b/libsensoralg/custom/epicaigo/activity_recognizer/src/sensor_activity_recognizer_api.c
+@@ -7,7 +7,6 @@
+ #include "sleep/sleep.h"
+ #include "asr_sleep_interface.h"
+ 
+-#ifdef CONFIG_ALG_ACTIVITY_RECOGNIZER_EPICAIGO
+ 
+ #define ACTIVITY_BUF_SIZE_MAX    256
+ 
+@@ -258,7 +257,7 @@ void sensor_algo_activity_recognizer_init_api(SensorType type)
+         activity_recognizer_context.activity_recognizer_cnn_context.swim_stable_repeat_times = 1;
+         activity_recognizer_context.allow_activity_process = ALLOW_ACTIVITY_CNN;
+     } else {
+-        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s auto detect %u actirecog %u\n", __func__, sensor_get_auto_detect_enable(), sensor_get_activity_recognizer_enable());
++        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s auto detect %u actirecog %u\n", __func__, sensor_get_auto_detect_enable(), sensor_get_activity_recognizer_enable());
+         activity_recognizer_context.activity_recognizer_cnn_context.biking_stable_repeat_times = 7;
+         activity_recognizer_context.allow_activity_process = (sensor_get_auto_detect_enable() || sensor_get_activity_recognizer_enable());
+     }
+@@ -379,5 +378,3 @@ bool get_sensor_algo_activity_recognizer_is_sleeping(void)
+     }
+     return is_sleeping;
+ }
+-
+-#endif
+diff --git a/libsensoralg/custom/epicaigo/fall_detection/src/sensor_fall_detection_api.c b/libsensoralg/custom/epicaigo/fall_detection/src/sensor_fall_detection_api.c
+index 13c7eab..5d44b58 100644
+--- a/libsensoralg/custom/epicaigo/fall_detection/src/sensor_fall_detection_api.c
++++ b/libsensoralg/custom/epicaigo/fall_detection/src/sensor_fall_detection_api.c
+@@ -8,7 +8,6 @@
+ #include "sensorhub_interface.h"
+ #include "asr_subsampler.h"
+ 
+-#ifdef CONFIG_ALG_FALL_DETECTION_EPICAIGO
+ 
+ #include "../include/asr_porting.h"
+ 
+@@ -43,9 +42,9 @@ static void sensor_algo_fall_detection_callback(FALL_Re ReFALL)
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "this_is_epi_fall_detect : %u\n ", ReFALL.fall_class);
+ 
+ #ifdef SAVE_DATASET
+-    if (get_sensortype_allow_to_save_or_not((uint32_t)AsrFallDetect) == OPEN_TYPE) {
++    if (get_sensortype_allow_to_save_or_not((uint32_t)AsrFallDetect) == OPEN_TYPE) {
+         trigger_save_fall_detection_sensor_data(utc_time);
+-    }
++    }
+ #endif
+ 
+     local_dev = get_sensor_device(TAG_ACCEL);
+@@ -67,7 +66,7 @@ void sensor_algo_fall_detection_init_api(SensorType type)
+     if (ctx) return;
+     sensor_data_subsampler_init(&subsampler_accel, ALGO_ACCEL_SAMPLE_RATE);
+     //sensor_data_subsampler_init(&subsampler_baro, ALGO_BARO_SAMPLE_RATE);
+-    ctx = (EpiFallDetContext *)malloc(sizeof(EpiFallDetContext));
++    ctx = (EpiFallDetContext *)malloc(sizeof(EpiFallDetContext));
+     if (!ctx) {
+         SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "%s() ctx malloc failed!\n", __func__);
+         return;
+@@ -75,7 +74,7 @@ void sensor_algo_fall_detection_init_api(SensorType type)
+ 
+     fall_cnn_init(ctx);//algorithm initial
+ 
+-    Fall_Register_Callback(ctx, sensor_algo_fall_detection_callback);//call back
++    Fall_Register_Callback(ctx, sensor_algo_fall_detection_callback);//call back
+ }
+ 
+ void sensor_algo_fall_detection_tsrb_init(Sensor_Item *item)
+@@ -93,7 +92,7 @@ void sensor_algo_fall_detection_cleanup_api(SensorType type)
+     //sensor_data_subsampler_reset(&subsampler_baro);
+     //memset(&subsampler_baro, 0, sizeof(subsampler_baro));
+ 
+-    fall_cnn_cleanup(ctx);
++    fall_cnn_cleanup(ctx);
+     if (ctx) {
+         free(ctx);
+         ctx = NULL;
+@@ -104,13 +103,13 @@ void sensor_algo_fall_detection_process_api(SensorType type, void *data, uint32_
+ {
+     (void)type;
+     (void)size;
+-
++
+     if (ctx == NULL || data == NULL) {
+         return;
+     }
+-
+-    SensorData input_data;
+-    memset(&input_data, 0, sizeof(SensorData));
++
++    SensorData input_data;
++    memset(&input_data, 0, sizeof(SensorData));
+     sensor_data_t *sensordataf = (sensor_data_t *)data;
+ 
+     if (sensordataf->type == SENSOR_TYPE_ACCELEROMETER && sensor_data_subsampler_pick_or_not(&subsampler_accel, sensordataf->timestamp)) {
+@@ -132,10 +131,9 @@ void sensor_algo_fall_detection_process_api(SensorType type, void *data, uint32_
+     }
+     */
+ }
+-
+-//当前epi跌倒检测算法不需要订阅气压计
++
++//当前epi跌倒检测算法不需要订阅气压计
+ uint32_t sensor_algo_fall_detection_need_barometer(void)
+-{
+-    return 0;
+-}
+-#endif
++{
++    return 0;
++}
+diff --git a/libsensoralg/custom/epicaigo/twotap/src/sensor_twotap_detection_api.c b/libsensoralg/custom/epicaigo/twotap/src/sensor_twotap_detection_api.c
+index 6a4f42c..aa4e3ac 100644
+--- a/libsensoralg/custom/epicaigo/twotap/src/sensor_twotap_detection_api.c
++++ b/libsensoralg/custom/epicaigo/twotap/src/sensor_twotap_detection_api.c
+@@ -12,7 +12,6 @@
+ #include "component/include/circular_dataset.h"
+ #endif
+ 
+-#ifdef CONFIG_ALG_TWOTAP_DETECTION_EPICAIGO
+ 
+ #include "../include/asr_platfrom.h"
+ 
+@@ -144,4 +143,3 @@ void sensor_algo_twotap_detection_process_api(SensorType type, void *data, uint3
+         cnn_inference(ctx, rawdata);
+     }
+ }
+-#endif
+diff --git a/libsensoralg/fall_detection/meson.build b/libsensoralg/fall_detection/meson.build
+index 55aafcc..a78ca02 100644
+--- a/libsensoralg/fall_detection/meson.build
++++ b/libsensoralg/fall_detection/meson.build
+@@ -27,4 +27,6 @@ fall_detection_dep = declare_dependency(
+   dependencies: [config_dep, sasos_dep, component_dep]
+ )
+ 
+-combined_dependencies += [fall_detection_dep]
+\ No newline at end of file
++if config_data.get('CONFIG_ALG_FALL_DETECTION', 0) == 1
++  combined_dependencies += [fall_detection_dep]
++endif
+diff --git a/libsensoralg/fall_detection/sensor_fall_detection_api.c b/libsensoralg/fall_detection/sensor_fall_detection_api.c
+index db279fa..d96c5a3 100644
+--- a/libsensoralg/fall_detection/sensor_fall_detection_api.c
++++ b/libsensoralg/fall_detection/sensor_fall_detection_api.c
+@@ -10,7 +10,7 @@
+ #ifdef SAVE_DATASET
+ #include "component/include/circular_dataset.h"
+ #endif
+-#ifdef CONFIG_ALG_FALL_DETECTION
++
+ 
+ #define FALL_BUF_SIZE_MAX    64 /* 最多缓存两组数组 */
+ #define ALGO_FAST_TEST 0
+@@ -39,9 +39,9 @@ void sensor_algo_fall_detection_callback(fall_result_type_t flag)
+     if (fall_data.idata != 1) {
+         return;
+     }
+-    if (get_sensortype_allow_to_save_or_not((uint32_t)AsrFallDetect) == OPEN_TYPE) {
++    if (get_sensortype_allow_to_save_or_not((uint32_t)AsrFallDetect) == OPEN_TYPE) {
+         trigger_save_fall_detection_sensor_data(utc_time);
+-    }
++    }
+ #endif
+ 
+     local_dev = get_sensor_device(TAG_ACCEL);
+@@ -174,10 +174,9 @@ void sensor_algo_fall_detection_process_api(SensorType type, void *data, uint32_
+     (void)size;
+     sensor_algo_fall_detection_process(&fall_detection_context, data, sensor_algo_fall_detection_callback);
+ }
+-
+-//当前asr跌倒检测算法不需要订阅气压计
++
++//当前asr跌倒检测算法不需要订阅气压计
+ uint32_t sensor_algo_fall_detection_need_barometer(void)
+-{
+-    return 0;
+-}
+-#endif
++{
++    return 0;
++}
+diff --git a/libsensoralg/meson.build b/libsensoralg/meson.build
+index 51810a2..c3e27f9 100644
+--- a/libsensoralg/meson.build
++++ b/libsensoralg/meson.build
+@@ -1,11 +1,42 @@
+-libsensoralg_ss = ss.source_set()
+-
+ # watchone and watchTwo use same algo.
+ # watchOne master sascfg.bin need input libsensoralg_rom.json, algo code run on sram.
+ # watchTwo master sascfg.bin no need input libsensoralg_rom.json, algo code run on XIP.
+ 
+-sensoralg_dir_name = 'lib/' +  board.to_lower() +'_sensoralg_riscv'
+-libsensoralg_rom_inc  = include_directories(['include', '.'])
++libsensoralg_ss = ss.source_set()
++
++libsensoralg_ss_inc = [include_directories(
++  '.',
++  'include',
++  '../rpc/include',
++  '../sensor_drv',
++  '../watchhal',
++  '../watchhal/sensorhub_24h'
++)]
++
++libsensoralg_ss.add(files(
++  'sensor_algo_api.c',
++  'sensor_accel_gyro_mag_api.c',
++  'sensor_heartrate_api.c',
++  'common_step_counter_api.c',
++  'sensor_tilt_api.c',
++  'sensor_als_api.c',
++  'sensor_baro_api.c',
++  'sensor_ps_api.c',
++  'sensor_uv_api.c',
++  'sensor_temperature_api.c',
++  'sensor_compass_api.c',
++  'sensor_3in1_api.c',
++  'sensor_gesture_recognizer_api.c',
++  'sensor_orientation_api.c',
++  'sensor_wakeup_api.c',
++  'sensor_sound_recognition_api.c',
++  'sensor_handwashing_detection_api.c',
++  'sensor_blood_glucose_api.c',
++  'sensor_swimming_analysis_api.c',
++  'sensor_blood_pressure_api.c',
++  'sensor_elliptical_rowing_api.c',
++  'sensor_vad_raw_api.c'
++))
+ 
+ if board == 'WATCHTWO'
+   #watchtwo NPU hard driver run swimming algo in sensorhub instead of algo
+@@ -13,165 +44,30 @@ if board == 'WATCHTWO'
+   subdir('watchtwo')
+ endif
+ 
+-accel_ss = ss.source_set()
+-heartrate_ss = ss.source_set()
+-step_ss = ss.source_set()
+-tilt_ss = ss.source_set()
+-als_ss = ss.source_set()
+-baro_ss = ss.source_set()
+-ps_ss = ss.source_set()
+-uv_ss = ss.source_set()
+-temp_ss = ss.source_set()
+-compass_ss = ss.source_set()
+-_3in1_ss = ss.source_set()
+-gesture_recognizer_ss = ss.source_set()
+-orientation_ss = ss.source_set()
+-wakeup_ss = ss.source_set()
+-sound_recognition_ss = ss.source_set()
+-handwashing_detection_ss = ss.source_set()
+-blood_glucose_ss = ss.source_set()
+-swimming_analysis_ss = ss.source_set()
+-blood_pressure_ss = ss.source_set()
+-elliptical_rowing_ss = ss.source_set()
+-vad_raw_ss = ss.source_set()
+-
+-accel_ss.add(files(
+-  'sensor_accel_gyro_mag_api.c'
+-))
+-
+-heartrate_ss.add(files(
+-  'sensor_heartrate_api.c'
+-))
+-
+-step_ss.add(files(
+-  'common_step_counter_api.c'
+-))
+-
+-tilt_ss.add(files(
+-  'sensor_tilt_api.c'
+-))
+-
+-als_ss.add(files(
+-  'sensor_als_api.c'
+-))
+-
+-baro_ss.add(files(
+-  'sensor_baro_api.c'
+-))
+-
+-ps_ss.add(files(
+-  'sensor_ps_api.c'
+-))
+-
+-uv_ss.add(files(
+-  'sensor_uv_api.c'
+-))
+-
+-temp_ss.add(files(
+-  'sensor_temperature_api.c'
+-))
+-
+-compass_ss.add(files(
+-  'sensor_compass_api.c'
+-))
+-
+-_3in1_ss.add(files(
+-  'sensor_3in1_api.c'
+-))
+-
+-gesture_recognizer_ss.add(files(
+-  'sensor_gesture_recognizer_api.c'
+-))
+-
+-orientation_ss.add(files(
+-  'sensor_orientation_api.c'
+-))
+-
+-wakeup_ss.add(files(
+-  'sensor_wakeup_api.c'
+-))
+-
+-sound_recognition_ss.add(files(
+-  'sensor_sound_recognition_api.c'
+-))
+-
+-handwashing_detection_ss.add(files(
+-  'sensor_handwashing_detection_api.c'
+-))
+-
+-blood_glucose_ss.add(files(
+-  'sensor_blood_glucose_api.c'
+-))
+-
+-swimming_analysis_ss.add(files(
+-  'sensor_swimming_analysis_api.c'
+-))
+-
+-blood_pressure_ss.add(files(
+-  'sensor_blood_pressure_api.c'
+-))
+-
+-elliptical_rowing_ss.add(files(
+-  'sensor_elliptical_rowing_api.c'
+-))
+-
+-vad_raw_ss.add(files(
+-  'sensor_vad_raw_api.c'
+-))
+-
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_ACCEL', if_true: accel_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_HEARTRATE', if_true: heartrate_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_STEP', if_true: step_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_TILT', if_true: tilt_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_ALS', if_true: als_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_BARO', if_true: baro_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_PS', if_true: ps_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_UV', if_true: uv_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_TEMP', if_true: temp_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_COMPASS', if_true: compass_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_3IN1', if_true: _3in1_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_GESTURE_RECONGIZER', if_true: gesture_recognizer_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_ORIENTATION', if_true: orientation_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_WAKEUP', if_true: wakeup_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_SOUND_RECOGNITION', if_true: sound_recognition_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_HANDWASHING_DETECTION', if_true: handwashing_detection_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_BG_ALGO', if_true: blood_glucose_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_SWIMMING_ANALYSIS', if_true: swimming_analysis_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_VP_ALGO', if_true: blood_pressure_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_ALG_ELLIPTICAL_ROWING', if_true: elliptical_rowing_ss)
+-libsensoralg_ss.add_all(when: 'CONFIG_VAD_SENSOR', if_true: vad_raw_ss)
+-
+ subdir('custom')
++subdir('activity_recognizer')
++subdir('fall_detection')
++subdir('sleep')
++subdir('twotap')
++
++sensoralg_dir = 'lib/' +  board.to_lower() +'_sensoralg_riscv'
++libsensoralg_rom = compiler_c.find_library(
++  'sensoralg_rom',
++  dirs : meson.current_source_dir() / sensoralg_dir)
++
++libsensoralg = static_library('libsensoralg',
++  libsensoralg_ss.all_sources(),
++  c_args: ['-D__LIBSENSORALG_BUILD__'],
++  include_directories: [libsensoralg_ss_inc],
++  dependencies: [config_dep, sasos_dep, component_dep, libsensoralg_rom],
++)
+ 
+-if config_data.has('CONFIG_ALG_TWOTAP_DETECTION') and config_data.get('CONFIG_ALG_TWOTAP_DETECTION') == 1
+-  subdir('twotap')
+-endif
+-
+-if config_data.has('CONFIG_ALG_FALL_DETECTION') and config_data.get('CONFIG_ALG_FALL_DETECTION') == 1
+-  subdir('fall_detection')
+-endif
+-
+-if config_data.has('CONFIG_ALG_ACTIVITY_RECOGNIZER') and config_data.get('CONFIG_ALG_ACTIVITY_RECOGNIZER') == 1
+-  subdir('activity_recognizer')
+-endif
+-
+-if config_data.has('CONFIG_ALG_SLEEP_INTEGRATION') and config_data.get('CONFIG_ALG_SLEEP_INTEGRATION') == 1
+-  subdir('sleep')
+-endif
+-
+-libsensoralg_ss.add(files(
+-  'sensor_algo_api.c',
+-))
+-
+-# (Meson requires an absolute path for find_library().)
+-# libsensoralg_rom.a
+-libsensoralg_rom = compiler_c.find_library('sensoralg_rom',
+-                                  dirs : meson.current_source_dir() / sensoralg_dir_name)
+-
+-combined_dependencies += [libsensoralg_rom]
+-
+-src_ss.add_all(libsensoralg_ss)
+-all_inc += include_directories(
+-  '.',
+-  'include',
++libsensoralg_dep = declare_dependency(
++  link_with : libsensoralg,
++  include_directories : [libsensoralg_ss_inc],
++  dependencies: []
+ )
++
++combined_dependencies += [libsensoralg_dep]
++#src_ss.add_all(libsensoralg_ss)
++all_inc += libsensoralg_ss_inc
+diff --git a/libsensoralg/sensor_3in1_api.c b/libsensoralg/sensor_3in1_api.c
+index 2a50d10..211d88d 100644
+--- a/libsensoralg/sensor_3in1_api.c
++++ b/libsensoralg/sensor_3in1_api.c
+@@ -1,7 +1,6 @@
+ #include "sensor_3in1_api.h"
+ #include "sensor_algo_api.h"
+ 
+-#ifdef ALGO_SUPPORT_3IN1_FUNC
+ 
+ #define _3IN1_BUF_SIZE_MAX    64
+ static char _3in1_buf[_3IN1_BUF_SIZE_MAX];
+@@ -13,4 +12,3 @@ void sensor_algo_3in1_tsrb_init(Sensor_Item *item)
+     item->rb = &_3in1_rb;
+     item->rb_min_size = sizeof(struct sensor_dat_point_t);
+ }
+-#endif
+diff --git a/libsensoralg/sensor_accel_gyro_mag_api.c b/libsensoralg/sensor_accel_gyro_mag_api.c
+index 979e175..2b055d7 100644
+--- a/libsensoralg/sensor_accel_gyro_mag_api.c
++++ b/libsensoralg/sensor_accel_gyro_mag_api.c
+@@ -1,47 +1,37 @@
+ #include "sensor_accel_gyro_mag_api.h"
+ #include "sensor_algo_api.h"
+ 
+-#ifdef ALGO_SUPPORT_ACCEL_FUNC
++
+ #define ACCEL_BUF_SIZE_MAX    1024
+ static char accel_buf[ACCEL_BUF_SIZE_MAX];
+ static tsrb_t accel_rb;
+-#endif
+ 
+-#ifdef ALGO_SUPPORT_MAG_FUNC
+ #define MAG_BUF_SIZE_MAX    1024
+ static char mag_buf[MAG_BUF_SIZE_MAX];
+ static tsrb_t mag_rb;
+-#endif
+ 
+-#ifdef ALGO_SUPPORT_GYRO_FUNC
+ #define GYRO_BUF_SIZE_MAX    1024
+ static char gyro_buf[GYRO_BUF_SIZE_MAX];
+ static tsrb_t gyro_rb;
+-#endif
+ 
+-#ifdef ALGO_SUPPORT_ACCEL_FUNC
++
+ void sensor_accel_tsrb_init(Sensor_Item *item)
+ {
+     tsrb_init(&accel_rb, &(accel_buf[0]), ACCEL_BUF_SIZE_MAX);
+     item->rb = &accel_rb;
+     item->rb_min_size = sizeof(struct sensor_dat_point_t);
+ }
+-#endif
+ 
+-#ifdef ALGO_SUPPORT_GYRO_FUNC
+ void sensor_gyro_tsrb_init(Sensor_Item *item)
+ {
+     tsrb_init(&gyro_rb, &(gyro_buf[0]), GYRO_BUF_SIZE_MAX);
+     item->rb = &gyro_rb;
+     item->rb_min_size = sizeof(struct sensor_dat_point_t);
+ }
+-#endif
+ 
+-#ifdef ALGO_SUPPORT_MAG_FUNC
+ void sensor_mag_tsrb_init(Sensor_Item *item)
+ {
+     tsrb_init(&mag_rb, &(mag_buf[0]), MAG_BUF_SIZE_MAX);
+     item->rb = &mag_rb;
+     item->rb_min_size = sizeof(struct sensor_dat_point_t);
+ }
+-#endif
+diff --git a/libsensoralg/sensor_algo_api_private.h b/libsensoralg/sensor_algo_api_private.h
+index 477884a..fff61d9 100644
+--- a/libsensoralg/sensor_algo_api_private.h
++++ b/libsensoralg/sensor_algo_api_private.h
+@@ -29,6 +29,7 @@
+ #include "sensor_elliptical_rowing_api.h"
+ #include "sensor_vad_raw_api.h"
+ 
++
+ #if 0
+ #ifndef ALGO_SUPPORT_ACCEL_FUNC
+ #define sensor_accel_tsrb_init                      NULL
+@@ -178,6 +179,7 @@
+ #define sensor_algo_elliptical_rowing_tsrb_init                NULL
+ #endif
+ 
++
+ #ifndef USE_VAD_SENSOR
+ #define sensor_algo_vad_raw_tsrb_init                 NULL
+ #endif
+diff --git a/libsensoralg/sensor_als_api.c b/libsensoralg/sensor_als_api.c
+index 6e93b96..8d74918 100644
+--- a/libsensoralg/sensor_als_api.c
++++ b/libsensoralg/sensor_als_api.c
+@@ -1,7 +1,6 @@
+ #include "sensor_als_api.h"
+ #include "sensor_algo_api.h"
+ 
+-#ifdef ALGO_SUPPORT_ALS_FUNC
+ 
+ #define ALS_BUF_SIZE_MAX    64
+ static char als_buf[ALS_BUF_SIZE_MAX];
+@@ -177,5 +176,3 @@ void sensor_algo_als_light_tsrb_init(Sensor_Item *item)
+ 
+     LightFilter_Init(LIGHT_ALPHA_MIN, LIGHT_ALPHA_MAX, LIGHT_ADAPT_K, LIGHT_DELTA_TH, LIGHT_NIGHT_TH, LIGHT_NIGHT_HYS, MAX_LEVELS, table);
+ }
+-
+-#endif
+diff --git a/libsensoralg/sensor_baro_api.c b/libsensoralg/sensor_baro_api.c
+index 90e3eb7..71edc2a 100644
+--- a/libsensoralg/sensor_baro_api.c
++++ b/libsensoralg/sensor_baro_api.c
+@@ -1,7 +1,6 @@
+ #include "sensor_baro_api.h"
+ #include "sensor_algo_api.h"
+ 
+-#ifdef ALGO_SUPPORT_BARO_FUNC
+ 
+ /* 这里把ringbuf的大小设置为1024个字节，主要考虑到跌到检测需要一直开启气压计功能
+  * 为了省电气压计需要开启fifo功能，目前lps22htr与msp110支持的最大fifo深度都为32
+@@ -19,4 +18,3 @@ void sensor_baro_tsrb_init(Sensor_Item *item)
+     item->rb = &baro_rb;
+     item->rb_min_size = sizeof(struct sensor_dat_point_t);
+ }
+-#endif
+diff --git a/libsensoralg/sensor_blood_glucose_api.c b/libsensoralg/sensor_blood_glucose_api.c
+index c8a6db6..45c48b5 100644
+--- a/libsensoralg/sensor_blood_glucose_api.c
++++ b/libsensoralg/sensor_blood_glucose_api.c
+@@ -1,13 +1,9 @@
+ #include "sensor_blood_glucose_api.h"
+-#include "libsensoralg_rom.h"
+-#include "sensorhub_task.h"
+-#include "../sensor_drv/hr_sensor/hr_sensor_list.h"
+-#ifdef USE_CONFIG_24H_MONITOR
+-#include "blood_glucose.h"
+-#endif
+-
++#include "libsensoralg_rom.h"
++#include "hr_sensor/hr_sensor_list.h"
++#include "sensorhub_24h/sensorhub_task.h"
++#include "blood_glucose/blood_glucose.h"
+ 
+-#ifdef USE_BG_ALGO
+ 
+ #define BLOOD_GLUCOSE_BUF_SIZE_MAX    64
+ 
+@@ -17,7 +13,7 @@ static struct sensor_dat_point_t blood_glucose_data;
+ static SensorDevice *local_dev = NULL;
+ static int frame_index = 0;
+ static blood_glucose_algo_context_t blood_glucose_algo_context;
+-
++
+ static void sensor_algo_blood_glucose_callback(float res)
+ {
+     Sensor_Request_Info *node = NULL;
+@@ -40,72 +36,68 @@ static void sensor_algo_blood_glucose_callback(float res)
+     }
+ 
+     SENSOR_LL_READ(item->subscribe_cb_list, node) {
+-#if defined(USE_BG_ALGO) && defined(USE_CONFIG_24H_MONITOR) && (USE_LV_WATCH_BLOOD_GLUCOSE)
+         if (AsrPpgBg == node->type) {
+             wt_update_blood_glucose_val(AsrPpgBg, &blood_glucose_data, 1);
+             wt_send_oneday_sensor_data(TAG_GLU);
+         }
+-#endif
+     }
+     sensor_release_mutex(&item->mutex);
+-}
+-
++}
++
+ void sensor_algo_blood_glucose_init_api(SensorType type)
+-{
++{
+     (void)type;
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s()\n", __func__);
+ 
+     sensor_algo_blood_glucose_context_set_default_value(&blood_glucose_algo_context);
+-    uint32_t algo_size = sensor_algo_blood_glucose_get_operation_cache_size(&blood_glucose_algo_context);
+-    blood_glucose_algo_context.operation_cache = malloc(algo_size);
+-    sensor_algo_blood_glucose_init(&blood_glucose_algo_context);
+-}
+-
++    uint32_t algo_size = sensor_algo_blood_glucose_get_operation_cache_size(&blood_glucose_algo_context);
++    blood_glucose_algo_context.operation_cache = malloc(algo_size);
++    sensor_algo_blood_glucose_init(&blood_glucose_algo_context);
++}
++
+ void sensor_algo_blood_glucose_tsrb_init(Sensor_Item *item)
+-{
+-    tsrb_init(&blood_glucose_rb, &(blood_glucose_buf[0]), BLOOD_GLUCOSE_BUF_SIZE_MAX);
++{
++    tsrb_init(&blood_glucose_rb, &(blood_glucose_buf[0]), BLOOD_GLUCOSE_BUF_SIZE_MAX);
+     item->rb = &blood_glucose_rb;
+-    item->rb_min_size = sizeof(struct sensor_dat_point_t);
+-}
+-
++    item->rb_min_size = sizeof(struct sensor_dat_point_t);
++}
++
+ void sensor_algo_blood_glucose_clean_up_api(SensorType type)
+-{
+-    (void)type;
++{
++    (void)type;
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s()\n", __func__);
+-#ifdef USE_CONFIG_24H_MONITOR
+-    reset_repeat_time();
+-#endif
+-    free(blood_glucose_algo_context.operation_cache);
++    reset_blood_glucose_repeat_time();
++    free(blood_glucose_algo_context.operation_cache);
+     blood_glucose_algo_context.operation_cache = NULL;
+-}
+-
+-void sensor_algo_blood_glucose_process_api(SensorType type, void *data, uint32_t size)
+-{
+-    (void)type;
++}
++
++void sensor_algo_blood_glucose_process_api(SensorType type, void *data, uint32_t size)
++{
++    (void)type;
+     (void)data;
+     (void)size;
+ 
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s()\n", __func__);
+-    int ret = 0;
++    int ret = 0;
+     hr_sensor_raw_data_t raw_data = {0};
+     float *input_data = NULL;
+-
++
+     SensorDevice *dev = get_sensor_device(TAG_GLU);
+     if (!dev || blood_glucose_algo_context.operation_cache == NULL) {
+         return;
+     }
+     input_data = malloc(blood_glucose_algo_context.frame_len * sizeof(float));
+-    if (!input_data) {
++    if (!input_data) {
+         SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "%s() input_data malloc error!\n", __func__);
+-        return;
+-    }
++        return;
++    }
+ 
+     ret = dev->ops->control(dev, SENSOR_CTRL_GET_RAW_DATA, &raw_data);
+-    if (ret || !raw_data.buf) {
++    if (ret || !raw_data.buf) {
+         SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "%s() get raw data error!\n", __func__);
+         free(input_data);
+-        return;
+-    }
++        return;
++    }
+     uint32_t *tmp_ppg_data = (uint32_t *)raw_data.buf;
+     int data_size = 0;
+     for (int i = 0;i < (int)raw_data.count && i < (int)blood_glucose_algo_context.frame_len;i++) {
+@@ -119,7 +111,4 @@ void sensor_algo_blood_glucose_process_api(SensorType type, void *data, uint32_t
+     }
+     frame_index++;
+     free(input_data);
+-}
+-
+-#endif  // USE_BG_ALGO
+-
++}
+diff --git a/libsensoralg/sensor_blood_pressure_api.c b/libsensoralg/sensor_blood_pressure_api.c
+index 6c5875e..784b619 100644
+--- a/libsensoralg/sensor_blood_pressure_api.c
++++ b/libsensoralg/sensor_blood_pressure_api.c
+@@ -1,13 +1,9 @@
+ #include "sensor_blood_pressure_api.h"
+-#include "libsensoralg_rom.h"
+-#include "sensorhub_task.h"
+-#include "../sensor_drv/hr_sensor/hr_sensor_list.h"
+-#ifdef USE_CONFIG_24H_MONITOR
+-#include "blood_pressure.h"
+-#endif
+-
++#include "libsensoralg_rom.h"
++#include "hr_sensor/hr_sensor_list.h"
++#include "sensorhub_24h/sensorhub_task.h"
++#include "blood_pressure/blood_pressure.h"
+ 
+-#ifdef USE_VP_ALGO
+ 
+ #define BLOOD_PRESSURE_BUF_SIZE_MAX    64
+ 
+@@ -17,7 +13,7 @@ static struct sensor_dat_point_t blood_pressure_data;
+ static SensorDevice *local_dev = NULL;
+ static int frame_index = 0;
+ static blood_pressure_algo_context_t blood_pressure_algo_context;
+-
++
+ static void sensor_algo_blood_pressure_callback(blood_pressure_result_t res)
+ {
+     Sensor_Request_Info *node = NULL;
+@@ -41,19 +37,17 @@ static void sensor_algo_blood_pressure_callback(blood_pressure_result_t res)
+     }
+ 
+     SENSOR_LL_READ(item->subscribe_cb_list, node) {
+-#if defined(USE_VP_ALGO) && defined(USE_CONFIG_24H_MONITOR) && (USE_LV_WATCH_BLOOD_PRESSURE)
+         if (AsrPpgBp == node->type) {
+             wt_update_blood_pressure_val(AsrPpgBp, &blood_pressure_data, 1);
+             wt_send_oneday_sensor_data(TAG_BP);
+         }
+-#endif
+     }
+     sensor_release_mutex(&item->mutex);
+-}
++}
+ 
+ static void sensor_algo_24h_blood_pressure_callback(blood_pressure_result_t res)
+ {
+-    Sensor_Request_Info *node = NULL;
++    // Sensor_Request_Info *node = NULL;
+     Sensor_Item *item = NULL;
+     item = get_sensor_item(AsrBgPpgBp);
+ 
+@@ -67,50 +61,47 @@ static void sensor_algo_24h_blood_pressure_callback(blood_pressure_result_t res)
+     local_dev = get_sensor_device(TAG_BP);
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "24h blood pressure sbp:%f, dbp:%f\n", res.sbp, res.dbp);
+ 
+-#if defined(USE_VP_ALGO) && defined(USE_CONFIG_24H_MONITOR) && (USE_LV_WATCH_BLOOD_PRESSURE)
+     add_algo_data_to_ring_buf(item, (char *)&blood_pressure_data, 1);
+     sensor_item_exec_callback(item);
+-#endif
+ }
+ 
+-
+ void sensor_algo_blood_pressure_init_api(SensorType type)
+-{
++{
+     (void)type;
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s()\n", __func__);
+ 
+     sensor_algo_blood_pressure_context_set_default_value(&blood_pressure_algo_context);
+-    uint32_t algo_size = sensor_algo_blood_pressure_get_operation_cache_size(&blood_pressure_algo_context);
++    uint32_t algo_size = sensor_algo_blood_pressure_get_operation_cache_size(&blood_pressure_algo_context);
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s, algo_size:%d\n", __func__, algo_size);
+-    blood_pressure_algo_context.operation_cache = malloc(algo_size);
+-    sensor_algo_blood_pressure_init(&blood_pressure_algo_context);
+-}
+-
++    blood_pressure_algo_context.operation_cache = malloc(algo_size);
++    sensor_algo_blood_pressure_init(&blood_pressure_algo_context);
++}
++
+ void sensor_algo_blood_pressure_tsrb_init(Sensor_Item *item)
+-{
+-    tsrb_init(&blood_pressure_rb, &(blood_pressure_buf[0]), BLOOD_PRESSURE_BUF_SIZE_MAX);
++{
++    tsrb_init(&blood_pressure_rb, &(blood_pressure_buf[0]), BLOOD_PRESSURE_BUF_SIZE_MAX);
+     item->rb = &blood_pressure_rb;
+-    item->rb_min_size = sizeof(struct sensor_dat_point_t);
+-}
+-
++    item->rb_min_size = sizeof(struct sensor_dat_point_t);
++}
++
+ void sensor_algo_blood_pressure_clean_up_api(SensorType type)
+-{
+-    (void)type;
++{
++    (void)type;
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s()\n", __func__);
+-    free(blood_pressure_algo_context.operation_cache);
++    free(blood_pressure_algo_context.operation_cache);
+     blood_pressure_algo_context.operation_cache = NULL;
+-}
+-
+-void sensor_algo_blood_pressure_process_api(SensorType type, void *data, uint32_t size)
+-{
++}
++
++void sensor_algo_blood_pressure_process_api(SensorType type, void *data, uint32_t size)
++{
+     (void)data;
+     (void)size;
+ 
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s()\n", __func__);
+-    int ret = 0;
++    int ret = 0;
+     hr_sensor_raw_data_t raw_data = {0};
+     float *input_data = NULL;
+-
++
+     SensorDevice *dev = get_sensor_device(TAG_BP);
+     if (!dev || blood_pressure_algo_context.operation_cache == NULL) {
+         return;
+@@ -122,16 +113,16 @@ void sensor_algo_blood_pressure_process_api(SensorType type, void *data, uint32_
+     }
+ 
+     ret = dev->ops->control(dev, SENSOR_CTRL_GET_RAW_DATA, &raw_data);
+-    if (ret || !raw_data.buf) {
++    if (ret || !raw_data.buf) {
+         SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "%s() get raw data error!\n", __func__);
+-        goto FINISH;
+-    }
++        goto FINISH;
++    }
+     uint32_t *tmp_ppg_data = (uint32_t *)raw_data.buf;
+     int data_size = 0;
+ 
+     if (frame_index == 0) {
+         frame_index++;
+-        goto FINISH;
++        goto FINISH;
+     }
+ 
+     for (int i = 0;i < (int)raw_data.count && i < (int)blood_pressure_algo_context.frame_len;i++) {
+@@ -148,9 +139,6 @@ void sensor_algo_blood_pressure_process_api(SensorType type, void *data, uint32_
+     }
+ 
+     frame_index++;
+-FINISH:
++FINISH:
+     free(input_data);
+-}
+-
+-#endif  // USE_VP_ALGO
+-
++}
+diff --git a/libsensoralg/sensor_compass_api.c b/libsensoralg/sensor_compass_api.c
+index 2ae11a8..e007e48 100644
+--- a/libsensoralg/sensor_compass_api.c
++++ b/libsensoralg/sensor_compass_api.c
+@@ -7,7 +7,6 @@
+ #include "ap_file.h"
+ #endif
+ 
+-#ifdef ALGO_SUPPORT_COMPASS_FUNC
+ 
+ #define COMPASS_BUF_SIZE_MAX    64 /* Allow two cached data records */
+ 
+@@ -138,4 +137,3 @@ void sensor_algo_compass_process_api(SensorType type, void *data, uint32_t size)
+ 
+     sensor_algo_compass_callback(algo_data.yaw, algo_data.accuracy);
+ }
+-#endif
+diff --git a/libsensoralg/sensor_elliptical_rowing_api.c b/libsensoralg/sensor_elliptical_rowing_api.c
+index 4d46c21..aab9eb7 100644
+--- a/libsensoralg/sensor_elliptical_rowing_api.c
++++ b/libsensoralg/sensor_elliptical_rowing_api.c
+@@ -1,10 +1,8 @@
+ #include "sensor_elliptical_rowing_api.h"
+-#include "libsensoralg_rom.h"
+-#include "sensorhub_task.h"
++#include "libsensoralg_rom.h"
++#include "sensorhub_task.h"
+ 
+ 
+-#ifdef ALGO_SUPPORT_ELLIPTICAL_ROWING_FUNC
+-
+ #define ELLIPTICAL_ROWING_BUF_SIZE_MAX    64
+ 
+ static char elliptical_rowing_buf[ELLIPTICAL_ROWING_BUF_SIZE_MAX];
+@@ -89,41 +87,39 @@ static void sensor_algo_elliptical_rowing_callback(exercise_info_t *res)
+     }
+     last_type = res->exercise_type;
+ }
+-
++
+ void sensor_algo_elliptical_rowing_init_api(SensorType type)
+-{
++{
+     (void)type;
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s()\n", __func__);
+ 
+     sensor_algo_elliptical_rowing_context_set_default_value(&elliptical_rowing_algo_context);
+-    uint32_t algo_size = sensor_algo_elliptical_rowing_get_operation_cache_size(&elliptical_rowing_algo_context);
++    uint32_t algo_size = sensor_algo_elliptical_rowing_get_operation_cache_size(&elliptical_rowing_algo_context);
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s, algo_size:%d\n", __func__, algo_size);
+-    elliptical_rowing_algo_context.operation_cache = malloc(algo_size);
+-    sensor_algo_elliptical_rowing_init(&elliptical_rowing_algo_context);
+-}
+-
++    elliptical_rowing_algo_context.operation_cache = malloc(algo_size);
++    sensor_algo_elliptical_rowing_init(&elliptical_rowing_algo_context);
++}
++
+ void sensor_algo_elliptical_rowing_tsrb_init(Sensor_Item *item)
+-{
+-    tsrb_init(&elliptical_rowing_rb, &(elliptical_rowing_buf[0]), ELLIPTICAL_ROWING_BUF_SIZE_MAX);
++{
++    tsrb_init(&elliptical_rowing_rb, &(elliptical_rowing_buf[0]), ELLIPTICAL_ROWING_BUF_SIZE_MAX);
+     item->rb = &elliptical_rowing_rb;
+-    item->rb_min_size = sizeof(struct sensor_dat_point_t);
+-}
+-
++    item->rb_min_size = sizeof(struct sensor_dat_point_t);
++}
++
+ void sensor_algo_elliptical_rowing_clean_up_api(SensorType type)
+-{
+-    (void)type;
++{
++    (void)type;
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s()\n", __func__);
+-    free(elliptical_rowing_algo_context.operation_cache);
++    free(elliptical_rowing_algo_context.operation_cache);
+     elliptical_rowing_algo_context.operation_cache = NULL;
+-}
+-
+-void sensor_algo_elliptical_rowing_process_api(SensorType type, void *data, uint32_t size)
+-{
++}
++
++void sensor_algo_elliptical_rowing_process_api(SensorType type, void *data, uint32_t size)
++{
+     (void)type;
+     (void)size;
+ 
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s()\n", __func__);
+     sensor_algo_elliptical_rowing_process(&elliptical_rowing_algo_context, (sensor_data_t *)data, sensor_algo_elliptical_rowing_callback);
+-}
+-
+-#endif  // ALGO_SUPPORT_ELLIPTICAL_ROWING_FUNC
++}
+diff --git a/libsensoralg/sensor_gesture_recognizer_api.c b/libsensoralg/sensor_gesture_recognizer_api.c
+index 2b8ce22..b8cfade 100644
+--- a/libsensoralg/sensor_gesture_recognizer_api.c
++++ b/libsensoralg/sensor_gesture_recognizer_api.c
+@@ -5,7 +5,7 @@
+ #include "sensor_algo_data.h"
+ #include "gesture_recognizer_algo_api.h"
+ #endif
+-#ifdef ALGO_SUPPORT_GESTURE_RECOGNIZER_FUNC
++
+ 
+ #define GESTURE_BUF_SIZE_MAX    64 /* 最多缓存两组数组 */
+ #define ALGO_FAST_TEST 0
+@@ -88,4 +88,3 @@ void sensor_algo_gesture_recognizer_process_api(SensorType type, void *data, uin
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s() %u %f %f %f\n", __func__, sensordataf->timestamp, sensordataf->x, sensordataf->y, sensordataf->z);
+     sensor_algo_gesture_recognizer_process(&gesture_recognizer_algo_context, data, sensor_algo_gesture_recognizer_callback);
+ }
+-#endif
+diff --git a/libsensoralg/sensor_handwashing_detection_api.c b/libsensoralg/sensor_handwashing_detection_api.c
+index a8622a8..f478fad 100644
+--- a/libsensoralg/sensor_handwashing_detection_api.c
++++ b/libsensoralg/sensor_handwashing_detection_api.c
+@@ -1,9 +1,7 @@
+ #include "sensor_handwashing_detection_api.h"
+ #include "sensor_algo_api.h"
+-#include "libsensoralg_rom.h"
+-
++#include "libsensoralg_rom.h"
+ 
+-#ifdef ALGO_SUPPORT_HANDWASHING_DETECTION_FUNC
+ 
+ #define HANDWASHING_BUF_SIZE_MAX    64
+ 
+@@ -11,11 +9,11 @@ static char handwashing_buf[HANDWASHING_BUF_SIZE_MAX];
+ static tsrb_t handwashing_rb;
+ static struct sensor_dat_point_t handwashing_data;
+ static SensorDevice *local_dev = NULL;
+-handwashing_detect_context_t handwashing_detection_algo_context;
+-handwashing_detection_3_axis_algo_context_t handwashing_detection_3_axis_algo_context;
+-
+-char *operation_cache;
+-
++handwashing_detect_context_t handwashing_detection_algo_context;
++handwashing_detection_3_axis_algo_context_t handwashing_detection_3_axis_algo_context;
++
++char *operation_cache;
++
+ static void sensor_algo_handwashing_detection_callback(handwashing_imu_status_t status)
+ {
+     Sensor_Item *item = NULL;
+@@ -23,7 +21,7 @@ static void sensor_algo_handwashing_detection_callback(handwashing_imu_status_t
+ 
+     handwashing_data.axis = SingleAxisSensorEvent;
+     handwashing_data.idata = (int32_t)status;
+-
++
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "handwashing_status is:%d\n ", status);
+ 
+     local_dev = get_sensor_device(TAG_ACCEL);
+@@ -36,8 +34,8 @@ static void sensor_algo_handwashing_detection_callback(handwashing_imu_status_t
+             }
+         }
+     }
+-}
+-
++}
++
+ static void sensor_algo_handwashing_detection_set(handwashing_detect_context_t *context, handwashing_detect_type_t selected_algo)
+ {
+     if (context == NULL) {
+@@ -47,48 +45,46 @@ static void sensor_algo_handwashing_detection_set(handwashing_detect_context_t *
+     if (context->selected_algo == HASDWASHING_DETECT_TYPE_3_AXIS) {
+         context->handwashing_context = &handwashing_detection_3_axis_algo_context;
+     }
+-}
+-
++}
++
+ void sensor_algo_handwashing_detection_init_api(SensorType type)
+-{
++{
+     (void)type;
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s()\n", __func__);
+ 
+-    sensor_algo_handwashing_detection_set(&handwashing_detection_algo_context, HASDWASHING_DETECT_TYPE_3_AXIS);
+-    uint32_t algo_size = sensor_algo_handwashing_detection_get_operation_cache_size(&handwashing_detection_algo_context);
+-    operation_cache = malloc(algo_size);
+-    if(handwashing_detection_algo_context.selected_algo == HASDWASHING_DETECT_TYPE_3_AXIS) {
+-        handwashing_detection_3_axis_algo_context.operation_cache = operation_cache;
++    sensor_algo_handwashing_detection_set(&handwashing_detection_algo_context, HASDWASHING_DETECT_TYPE_3_AXIS);
++    uint32_t algo_size = sensor_algo_handwashing_detection_get_operation_cache_size(&handwashing_detection_algo_context);
++    operation_cache = malloc(algo_size);
++    if(handwashing_detection_algo_context.selected_algo == HASDWASHING_DETECT_TYPE_3_AXIS) {
++        handwashing_detection_3_axis_algo_context.operation_cache = operation_cache;
+         handwashing_detection_3_axis_algo_context.start_repeat_times = 3;
+         handwashing_detection_3_axis_algo_context.classifier_context.min_max_range = 50;
+         handwashing_detection_3_axis_algo_context.classifier_context.peak_num_threshold = 3;
+-    }
++    }
++
++    sensor_algo_handwashing_detection_init(&handwashing_detection_algo_context);
++    sensor_algo_handwashing_detection_context_set_default_value(&handwashing_detection_algo_context);
++}
+ 
+-    sensor_algo_handwashing_detection_init(&handwashing_detection_algo_context);
+-    sensor_algo_handwashing_detection_context_set_default_value(&handwashing_detection_algo_context);
+-}
+-
+ void sensor_algo_handwashing_detection_tsrb_init(Sensor_Item *item)
+-{
+-    tsrb_init(&handwashing_rb, &(handwashing_buf[0]), HANDWASHING_BUF_SIZE_MAX);
++{
++    tsrb_init(&handwashing_rb, &(handwashing_buf[0]), HANDWASHING_BUF_SIZE_MAX);
+     item->rb = &handwashing_rb;
+-    item->rb_min_size = sizeof(struct sensor_dat_point_t);
+-}
+-
++    item->rb_min_size = sizeof(struct sensor_dat_point_t);
++}
++
+ void sensor_algo_handwashing_detection_clean_up_api(SensorType type)
+-{
+-    (void)type;
++{
++    (void)type;
++    SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s()\n", __func__);
++    free(operation_cache);
++    operation_cache = NULL;
++}
++
++void sensor_algo_handwashing_detection_process_api(SensorType type, void *data, uint32_t size)
++{
++    (void)type;
++    (void)size;
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s()\n", __func__);
+-    free(operation_cache);
+-    operation_cache = NULL;
+-}
+-
+-void sensor_algo_handwashing_detection_process_api(SensorType type, void *data, uint32_t size)
+-{
+-    (void)type;
+-    (void)size;
+-    SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s()\n", __func__);
+     sensor_algo_handwashing_detection_process(&handwashing_detection_algo_context, data, sensor_algo_handwashing_detection_callback);
+-}
+-
+-#endif  // CONFIG_ALG_HANDWASHING_DETECTION
++}
+diff --git a/libsensoralg/sensor_heartrate_api.c b/libsensoralg/sensor_heartrate_api.c
+index 0d17f71..9cb38a2 100644
+--- a/libsensoralg/sensor_heartrate_api.c
++++ b/libsensoralg/sensor_heartrate_api.c
+@@ -1,6 +1,6 @@
+ #include "sensor_algo_api.h"
+ #include "sensor_heartrate_api.h"
+-#include "hr_sensor_list.h"
++#include "hr_sensor/hr_sensor_list.h"
+ 
+ #ifdef SENSOR_HUB_APP
+ #include "shub_rpc_ap.h"
+@@ -10,25 +10,10 @@
+ #include "sensor_algo_data.h"
+ #endif
+ 
+-#ifdef USE_HR_SENSOR_PAH8151HU
+-#include "pah_815x_main.h"
+-#endif
+-
+-#ifdef USE_HR_SENSOR_PAH8112
+-#include "pah8112es.h"
+-#include "pah_comm.h"
+-#define ppg_data_out pah_ppg_data_t
+-#endif
+-
+-#ifdef USE_HR_SENSOR_VC9213
+-#include "vc921x_driver_config.h"
+-#endif
++#include "oxygen/oxygen.h"
++#include "blood_pressure/blood_pressure.h"
++#include "sensorhub_24h/sensorhub_pressure.h"
+ 
+-#ifdef USE_CONFIG_24H_MONITOR
+-#include "oxygen.h"
+-#include "blood_pressure.h"
+-#include "sensorhub_pressure.h"
+-#endif
+ 
+ static struct sensor_dat_point_t heartrate_result;
+ static char heartrate_buf[HEARTRATE_BUF_SIZE_MAX];
+@@ -139,76 +124,6 @@ void get_gsensor_data_from_hr_ring_buf(uint32_t data_count, char *data_buf)
+ /* for save gsensor raw data end */
+ #endif
+ 
+-#if ((defined USE_HR_SENSOR_PAH8151HU || defined USE_HR_SENSOR_PAH8112) && defined DEBUG_PPG_DATA)
+-
+-static uint32_t debug_frame_cnt;
+-
+-/*
+- * max ppg and acc size
+- * ppg 200hz, wm 50; acc 50hz, wm 20. acc polling ppg, so 400ms read ppg.
+- * 400ms -> ppg = 80 * sizeof(uint32_t) = 320bytes; acc = 20 * 3 * sizeof(int16_t) = 120bytes.
+- * 1min = (320 + 120) * (60*1000/400) = 64.5k.
+- */
+-static hr_sensor_ppg_debug_data_t ppg_debug_data[HR_SENSOR_DEBUG_DATA_LEN] __attribute__ ((aligned(32)));
+-
+-void fill_debug_data(SensorDevice *dev, void *hr_ppg_data, void *acc_data, uint32_t acc_num, uint64_t last_timestamp)
+-{
+-    ppg_data_out *ppg_data = NULL;
+-
+-#if (defined USE_HR_SENSOR_PAH8151HU)
+-    (void)last_timestamp;
+-    ppg_data = (ppg_data_out *)hr_ppg_data;
+-#elif (defined USE_HR_SENSOR_PAH8112)
+-    ppg_data = (pah_ppg_data_t *)hr_ppg_data;
+-#endif
+-    if (!ppg_data) {
+-        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "%s no ppg data!\n", __func__);
+-        return;
+-    }
+-
+-    if (dev->save_raw_data) {
+-        ppg_debug_data[debug_frame_cnt].current_timestamp = pmic_rtc_get_utc_sec();
+-        ppg_debug_data[debug_frame_cnt].algo_timestamp = (uint32_t)(dev->new_timestamp);
+-        ppg_debug_data[debug_frame_cnt].frame_cnt++;
+-        ppg_debug_data[debug_frame_cnt].method = dev->save_raw_data;
+-#if (defined USE_HR_SENSOR_PAH8151HU)
+-        memcpy(ppg_debug_data[debug_frame_cnt].ppg_data, ppg_data->ppg_raw_data, ppg_data->ch_num * ppg_data->sample_num_per_ch * sizeof(uint32_t));
+-        ppg_debug_data[debug_frame_cnt].ppg_cnt = ppg_data->ch_num * ppg_data->sample_num_per_ch;
+-#elif (defined USE_HR_SENSOR_PAH8112)
+-        memcpy(ppg_debug_data[debug_frame_cnt].ppg_data, ppg_data->buf, ppg_data->ch_num * ppg_data->fifo_data_num_per_ch * sizeof(uint32_t));
+-        ppg_debug_data[debug_frame_cnt].ppg_cnt = ppg_data->ch_num * ppg_data->fifo_data_num_per_ch;
+-#endif
+-        if (acc_data != NULL && acc_num > 0) {
+-            memcpy(ppg_debug_data[debug_frame_cnt].acc_data, acc_data, acc_num * 3 * sizeof(int16_t));
+-            ppg_debug_data[debug_frame_cnt].acc_cnt = acc_num;
+-        }
+-
+-        debug_frame_cnt++;
+-
+-        if (dev->save_raw_data == RAW_DATA_REPORT_UI) {
+-            sensorhub_rpc_send_debug_data((char *)ppg_debug_data, sizeof(ppg_debug_data[0]));
+-            debug_frame_cnt = 0;
+-        }
+-        else if (debug_frame_cnt >= HR_SENSOR_DEBUG_DATA_LEN) {
+-            sensorhub_rpc_send_debug_data((char *)ppg_debug_data, sizeof(ppg_debug_data[0]) * debug_frame_cnt);
+-            debug_frame_cnt = 0;
+-        }
+-    }
+-}
+-
+-void finish_debug_data(SensorDevice *dev)
+-{
+-    if (dev->save_raw_data) {
+-        if (debug_frame_cnt) {
+-            sensorhub_rpc_send_debug_data((char *)ppg_debug_data, sizeof(ppg_debug_data[0]) * debug_frame_cnt);
+-            debug_frame_cnt = 0;
+-        }
+-        memset(ppg_debug_data, 0, sizeof(ppg_debug_data));
+-    }
+-}
+-
+-#endif
+-
+ void set_wear_check_enable_flag(uint8_t value)
+ {
+     g_wear_check_enable_flag = value;
+@@ -223,14 +138,13 @@ uint8_t is_valid_hr_result(void)
+ {
+     uint8_t ret = 0;
+ 
+-#ifdef CONFIG_HR
+     for (int i = 0; i < HR_SENSOR_DATA_LEN - 1; i++) {
+         if (hr_sensor_result[i] > 0) {
+             ret = 1;
+             break;
+         }
+     }
+-#endif
++
+     return ret;
+ }
+ 
+@@ -433,10 +347,10 @@ void sensor_algo_heartrate_out(SensorType type, void *data)
+         heartrate_result.timestamp = sensor_get_ms() * 1000000;  //ms -> ns
+         heartrate_result.axis = SensorAxisRRI;
+         heartrate_result.x = (float)temp;
+-#ifdef USE_HRV_SERVICE_ALGO
++
++        // effect when hrv algo enable
+         temp = *((uint8_t *)data + 2) | (*((uint8_t *)data + 3) << 8);
+         heartrate_result.z = (float)temp;
+-#endif
+     }
+     else if (type == AsrPpgBp || type == AsrBgPpgBp) {
+         heartrate_result.x = (float)(*(((uint8_t *)data) + 2));     //dbp
+@@ -480,84 +394,48 @@ void sensor_algo_heartrate_out(SensorType type, void *data)
+         heartrate_result.ix = 0;
+     }
+     else if (type == AsrHrLeakTest || type == AsrHrIrTest) {
+-#ifdef USE_HR_SENSOR_VC9213
+-        uint8_t leak =    (uint8_t)(*(((uint8_t *)data) + 0));
+-        uint8_t current = (uint8_t)(*(((uint8_t *)data) + 1));
+-        uint8_t ps =      (uint8_t)(*(((uint8_t *)data) + 2));
+-
+-        heartrate_result.ix = leak;
+-        heartrate_result.iy = current;
+-        heartrate_result.iz = ps;
+-
+-        //bit 8, 0: success, 1: fail.
+-        if (leak > LEAK_PRE_MAX_THRESHOLD) {
+-            heartrate_result.ix |= (1 << 8);
+-        }
++        if (get_hr_sensor_model(HR_SENSOR_VC9213)) {
++            uint8_t leak =    (uint8_t)(*(((uint8_t *)data) + 0));
++            uint8_t current = (uint8_t)(*(((uint8_t *)data) + 1));
++            uint8_t ps =      (uint8_t)(*(((uint8_t *)data) + 2));
++
++            heartrate_result.ix = leak;
++            heartrate_result.iy = current;
++            heartrate_result.iz = ps;
++
++            //bit 8, 0: success, 1: fail.
++            if (leak > LEAK_PRE_MAX_THRESHOLD) {
++                heartrate_result.ix |= (1 << 8);
++            }
+ 
+-        if (current < LEAK_CUR_MIN_THRESHOLD) {
+-            heartrate_result.iy |= (1 << 8);
+-        }
++            if (current < LEAK_CUR_MIN_THRESHOLD) {
++                heartrate_result.iy |= (1 << 8);
++            }
+ 
+-        if (type == AsrHrIrTest) {
+-            if (ps < IR_PS_TOUCH_MIN_THRESHOLD) {
+-                heartrate_result.iz |= (1 << 8);
++            if (type == AsrHrIrTest) {
++                if (ps < IR_PS_TOUCH_MIN_THRESHOLD) {
++                    heartrate_result.iz |= (1 << 8);
++                }
+             }
+-        }
+-        else {
+-            if (ps > IR_PS_AIR_MAX_THRESHOLD) {
+-                heartrate_result.iz |= (1 << 8);
++            else {
++                if (ps > IR_PS_AIR_MAX_THRESHOLD) {
++                    heartrate_result.iz |= (1 << 8);
++                }
+             }
+         }
+-#endif
+     }
+     else if (type == AsrHrBioTest) {
+-#ifdef USE_HR_SENSOR_VC9213
+-        uint8_t bio_low_8_bit =  (uint8_t)(*(((uint8_t *)data) + 3));
+-        uint8_t bio_high_8_bit = (uint8_t)(*(((uint8_t *)data) + 4));
+-
+-        heartrate_result.ix = (bio_high_8_bit << 8) | bio_low_8_bit;
+-#endif
+-    }
+-
+-#ifdef USE_CONFIG_24H_MONITOR
+-    Sensor_Request_Info *node = NULL;
+-    int no_need_cb = 0;
+-    sensor_take_mutex(&item->mutex);
+-
+-    if (sensor_ll_is_empty(&(item->subscribe_cb_list))) {
+-        sensor_release_mutex(&item->mutex);
+-        return;
+-    }
++        if (get_hr_sensor_model(HR_SENSOR_VC9213)) {
++            uint8_t bio_low_8_bit =  (uint8_t)(*(((uint8_t *)data) + 3));
++            uint8_t bio_high_8_bit = (uint8_t)(*(((uint8_t *)data) + 4));
+ 
+-    SENSOR_LL_READ(item->subscribe_cb_list, node) {
+-#ifdef USE_SPO2_ALGO
+-        if (node->type == PpgSpo2) {
+-            no_need_cb = 1;
+-            wt_update_oxygen_val(PpgSpo2, &heartrate_result, 1);
+-            wt_send_oneday_sensor_data(TAG_SPO2);
+-        }
+-#endif
+-#if defined(USE_VP_ALGO) && (USE_LV_WATCH_BLOOD_PRESSURE)
+-        if (node->type == AsrPpgBp) {
+-            no_need_cb = 1;
+-            wt_update_blood_pressure_val(AsrPpgBp, &heartrate_result, 1);
+-            wt_send_oneday_sensor_data(TAG_BP);
++            heartrate_result.ix = (bio_high_8_bit << 8) | bio_low_8_bit;
+         }
+-#endif
+-#if defined(USE_SDNN_ALGO) || (defined(USE_HRV_SERVICE_ALGO) && defined(USE_RRI_ALGO))
+-        if (node->type == AsrPpgPressure) {
+-            no_need_cb = 1;
+-            falcon_save_pressure_data((unsigned)heartrate_result.x, false);
+-            wt_send_oneday_sensor_data(TAG_PRESSURE);
+-        }
+-#endif
+     }
+ 
+-    sensor_release_mutex(&item->mutex);
+-    if (no_need_cb == 1) {
++    if (wt_update_and_sync_oneday_sensor_data(item, &heartrate_result) < 0) {
+         return;
+     }
+-#endif
+ 
+     add_algo_data_to_ring_buf(item, (char *)&heartrate_result, 1);
+     sensor_item_exec_callback(item);
+diff --git a/libsensoralg/sensor_heartrate_api.h b/libsensoralg/sensor_heartrate_api.h
+index 5959a43..4670db2 100644
+--- a/libsensoralg/sensor_heartrate_api.h
++++ b/libsensoralg/sensor_heartrate_api.h
+@@ -7,10 +7,14 @@
+ extern "C" {
+ #endif
+ 
+-#if ((defined SENSOR_HUB_APP) && (!defined ALGO_SUPPORT_HEARTRATE_FUNC))
+-#define HEARTRATE_BUF_SIZE_MAX    16384
+-#else
++#if defined(__LIBSENSORALG_BUILD__) || ((defined SENSOR_HUB_APP) && (defined ALGO_SUPPORT_HEARTRATE_FUNC))
+ #define HEARTRATE_BUF_SIZE_MAX    512
++
++uint8_t judge_sensor_type_is_24h(uint16_t type);
++#else
++#define HEARTRATE_BUF_SIZE_MAX    16384
++
++static inline uint8_t judge_sensor_type_is_24h(uint16_t type) { (void)type; return 0; };
+ #endif
+ 
+ void sensor_algo_heartrate_init(SensorType type);
+@@ -30,10 +34,8 @@ void set_wear_check_enable_flag(uint8_t value);
+ uint8_t get_wear_check_enable_flag(void);
+ uint8_t wear_check_by_hr_check(void);
+ uint32_t get_sensor_support_mode(uint16_t tag);
+-void fill_debug_data(SensorDevice *dev, void *hr_ppg_data, void *acc_data, uint32_t acc_num, uint64_t last_timestamp);
+-void finish_debug_data(SensorDevice *dev);
+ void update_wear_status_to_ap(SensorDevice *dev, bool always_output);
+-uint8_t judge_sensor_type_is_24h(uint16_t type);
++
+ void set_last_valid_heartrate_result(uint8_t value);
+ uint8_t get_last_valid_heartrate_result(void);
+ void set_bg_hr_is_valid(uint8_t is_valid);
+diff --git a/libsensoralg/sensor_orientation_api.c b/libsensoralg/sensor_orientation_api.c
+index 7d2bffb..26829e3 100644
+--- a/libsensoralg/sensor_orientation_api.c
++++ b/libsensoralg/sensor_orientation_api.c
+@@ -2,7 +2,6 @@
+ #include "sensorhub.h"
+ #include "sensor_orientation_api.h"
+ 
+-#ifdef ALGO_SUPPORT_ORIENTATION_FUNC
+ 
+ /* 由于角度值不需要缓存，这里设置ringbuf size允许最大暂存2组数据 */
+ #define ORIENTATION_BUF_SIZE_MAX    64
+@@ -127,4 +126,3 @@ void sensor_algo_orientation_process(SensorType type, void *data, uint32_t size)
+     }
+     sensor_algo_orientation_event_out(orientation_data);
+ }
+-#endif
+diff --git a/libsensoralg/sensor_ps_api.c b/libsensoralg/sensor_ps_api.c
+index 0c877a9..18f8b85 100644
+--- a/libsensoralg/sensor_ps_api.c
++++ b/libsensoralg/sensor_ps_api.c
+@@ -1,7 +1,6 @@
+ #include "sensor_ps_api.h"
+ #include "sensor_algo_api.h"
+ 
+-#ifdef ALGO_SUPPORT_PS_FUNC
+ 
+ #define PS_BUF_SIZE_MAX    64
+ static char ps_buf[PS_BUF_SIZE_MAX];
+@@ -13,4 +12,3 @@ void sensor_ps_tsrb_init(Sensor_Item *item)
+     item->rb = &ps_rb;
+     item->rb_min_size = sizeof(struct sensor_dat_point_t);
+ }
+-#endif
+diff --git a/libsensoralg/sensor_sound_recognition_api.c b/libsensoralg/sensor_sound_recognition_api.c
+index 3f2233a..7a21de8 100644
+--- a/libsensoralg/sensor_sound_recognition_api.c
++++ b/libsensoralg/sensor_sound_recognition_api.c
+@@ -2,7 +2,7 @@
+ #include "libsensoralg_rom.h"
+ #include "rpc/include/sensorhub_rpc.h"
+ 
+-#ifdef ALGO_SUPPORT_SOUND_RECOGNITION_FUNC
++
+ #define SOUND_RECOGNITION_BUF_SIZE_MAX    128
+ 
+ static char sound_recognition_buf[SOUND_RECOGNITION_BUF_SIZE_MAX];
+@@ -11,8 +11,8 @@ static struct sensor_dat_point_t sound_recog_result;
+ static int current_motion_times = 0;
+ static int motion_times_summary = 0;
+ static handwashing_audio_algo_context_t handwashing_audio_algo_context;
+-
+-static snore_audio_algo_context_t snore_audio_algo_context;
++
++static snore_audio_algo_context_t snore_audio_algo_context;
+ 
+ sound_recog_algo_t handwashing_detect_algo = {
+     .sound_type = SOUND_TYPE_HANDWASHING,
+@@ -59,18 +59,18 @@ static uint32_t get_algo_data_size(sound_recog_algo_t algo)
+     return algo.data_total_size;
+ }
+ 
+-static void sensor_algo_sound_recognition_callback(int32_t data)
+-{
+-    Sensor_Item *item = get_sensor_item(AsrSoundRecog);
+-
+-    sound_recog_result.axis = SingleAxisIntSensorEvent;
+-    sound_recog_result.idata = data;
++static void sensor_algo_sound_recognition_callback(int32_t data)
++{
++    Sensor_Item *item = get_sensor_item(AsrSoundRecog);
++
++    sound_recog_result.axis = SingleAxisIntSensorEvent;
++    sound_recog_result.idata = data;
+ 
+     if(item) {
+         add_algo_data_to_ring_buf(item, (char *)&sound_recog_result, 1);
+         sensor_item_exec_callback(item);
+     }
+-}
++}
+ 
+ static void handwashing_callback(handwashing_type_t res)
+ {
+@@ -133,23 +133,23 @@ static void handwashing_detection_algo(int16_t *sound_data, uint32_t data_size)
+ 
+     free(input_data);
+ }
+-
+-static void snore_callback(snore_type_t res) {
+-    SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "[%s] res = %d\n", __func__, res);
+-    sensor_algo_sound_recognition_callback((int32_t)res);
+-}
++
++static void snore_callback(snore_type_t res) {
++    SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "[%s] res = %d\n", __func__, res);
++    sensor_algo_sound_recognition_callback((int32_t)res);
++}
+ 
+ static void snore_detection_algo(int16_t *sound_data, uint32_t data_size)
+ {
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "[%s] enter\n", __func__);
+-
+-    if (snore_detect_algo.frame_len != snore_audio_algo_context.frame_len ||
+-        snore_detect_algo.frame_len - snore_detect_algo.overlap_len != snore_audio_algo_context.frame_shift) {
+-        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "not enough space for algo\n");
+-        return;
+-    }
+-
+-    uint32_t data_len = get_algo_data_size(snore_detect_algo)/snore_detect_algo.data_elem_size;
++
++    if (snore_detect_algo.frame_len != snore_audio_algo_context.frame_len ||
++        snore_detect_algo.frame_len - snore_detect_algo.overlap_len != snore_audio_algo_context.frame_shift) {
++        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "not enough space for algo\n");
++        return;
++    }
++
++    uint32_t data_len = get_algo_data_size(snore_detect_algo)/snore_detect_algo.data_elem_size;
+         if (data_size < data_len + 1000) {
+             SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "not enough data for snore detect, need_size:%u, input_size:%u\n", data_len + 1000, data_size);
+             return;
+@@ -161,12 +161,12 @@ static void snore_detection_algo(int16_t *sound_data, uint32_t data_size)
+         if (input_data == NULL) {
+             SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "not enough space for input data\n");
+         }
+-        for (int i = 0;i < data_len;i++) {
+-            input_data[i] = (float)sound_data[i];
+-        }
++        for (int i = 0;i < data_len;i++) {
++            input_data[i] = (float)sound_data[i];
++        }
+         sensor_algo_snore_audio_process(&snore_audio_algo_context, input_data, data_len, snore_callback);
+-        free(input_data);
+-
++        free(input_data);
++
+ }
+ 
+ static void command_detection_algo(int16_t *sound_data, uint32_t data_len)
+@@ -180,7 +180,7 @@ void sensor_sound_recognition_init_api(SensorType type)
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "[%s] enter\n", __func__);
+ 
+     int stack_size;
+-    /* handwashing audio */
++    /* handwashing audio */
+     sensor_algo_handwashing_audio_context_set_default_value(&handwashing_audio_algo_context);
+     stack_size = sensor_algo_handwashing_audio_get_operation_cache_size(&handwashing_audio_algo_context);
+     handwashing_audio_algo_context.operation_cache = malloc(stack_size);
+@@ -188,21 +188,21 @@ void sensor_sound_recognition_init_api(SensorType type)
+         SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "not enough space for algo\n");
+     }
+     handwashing_audio_algo_context.parent = NULL;
+-    handwashing_audio_algo_context.energe_threshold = 0.0120f;
+-
++    handwashing_audio_algo_context.energe_threshold = 0.0120f;
++
+     sensor_algo_handwashing_audio_init(&handwashing_audio_algo_context);
+-
++
+ #ifdef ALGO_SUPPORT_SNORE_DETECTION_FUNC
+     /* snore */
+-    sensor_algo_snore_audio_context_set_default_value(&snore_audio_algo_context);
++    sensor_algo_snore_audio_context_set_default_value(&snore_audio_algo_context);
+     stack_size = sensor_algo_snore_audio_get_operation_cache_size(&snore_audio_algo_context);
+     snore_audio_algo_context.operation_cache = malloc(stack_size);
+-    if (snore_audio_algo_context.operation_cache == NULL) {
++    if (snore_audio_algo_context.operation_cache == NULL && (stack_size > 0)) {
+         SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "not enough space for algo\n");
+     }
+     snore_audio_algo_context.parent = NULL;
+-    sensor_algo_snore_audio_init(&snore_audio_algo_context);
+-#endif
++    sensor_algo_snore_audio_init(&snore_audio_algo_context);
++#endif
+     /* command */
+ }
+ 
+@@ -217,13 +217,13 @@ void sensor_sound_recognition_process_api(SensorType type, void *data, uint32_t
+         /* handwashing audio */
+         handwashing_detection_algo((int16_t *)((uint8_t *)audio_info->data + 1000), size);
+     }
+-#ifdef ALGO_SUPPORT_SNORE_DETECTION_FUNC
+-    else if (algo_flags & (1 << SOUND_TYPE_SNORING)) {
++#ifdef ALGO_SUPPORT_SNORE_DETECTION_FUNC
++    else if (algo_flags & (1 << SOUND_TYPE_SNORING)) {
+         /* snore */
+         snore_detection_algo((int16_t *)((uint8_t *)audio_info->data + 1000), size);
+     }
+-#endif
+-    else if (algo_flags & (1 << SOUND_TYPE_COMMAND)) {
++#endif
++    else if (algo_flags & (1 << SOUND_TYPE_COMMAND)) {
+         /* command */
+         // command_detection_algo((int16_t *)((uint8_t *)audio_info->data + 1000), size);
+     }
+@@ -237,12 +237,12 @@ void sensor_sound_recognition_clean_up_api(SensorType type)
+     /* handwashing audio */
+     free(handwashing_audio_algo_context.operation_cache);
+     handwashing_audio_algo_context.operation_cache = NULL;
+-
+-#ifdef ALGO_SUPPORT_SNORE_DETECTION_FUNC
++
++#ifdef ALGO_SUPPORT_SNORE_DETECTION_FUNC
+     /* snore */
+-    free(snore_audio_algo_context.operation_cache);
+-    snore_audio_algo_context.operation_cache = NULL;
+-#endif
++    free(snore_audio_algo_context.operation_cache);
++    snore_audio_algo_context.operation_cache = NULL;
++#endif
+     /* command */
+ }
+ 
+@@ -252,6 +252,3 @@ void sensor_sound_recognition_tsrb_init(Sensor_Item *item)
+     item->rb = &sound_recognition_rb;
+     item->rb_min_size = sizeof(struct sensor_dat_point_t);
+ }
+-
+-#endif
+-
+diff --git a/libsensoralg/sensor_swimming_analysis_api.c b/libsensoralg/sensor_swimming_analysis_api.c
+index 8163eba..4b6712b 100644
+--- a/libsensoralg/sensor_swimming_analysis_api.c
++++ b/libsensoralg/sensor_swimming_analysis_api.c
+@@ -5,11 +5,10 @@
+ #include "swimming_analysis_algo_api.h"
+ #endif
+ 
+-#ifdef ALGO_SUPPORT_SWIMMING_ANALYSIS_FUNC
+-
+-#ifdef ALGO_SUPPORT_SWIMMING_ANALYSIS_IN_SHUB
++
++#ifdef ALGO_SUPPORT_SWIMMING_ANALYSIS_IN_SHUB
+ #include "watchtwo/include/swimming_analysis_algo.h"
+-#endif
++#endif
+ 
+ #define SWIMMING_BUF_SIZE_MAX    256
+ static char swimming_buf[SWIMMING_BUF_SIZE_MAX];
+@@ -20,26 +19,26 @@ swimming_analysis_algo_context_t swimming_analysis_context;
+ 
+ void sensor_algo_swimming_analysis_callback(swimming_analysis_res_t *algoresult)
+ {
+-    if (!algoresult) return;
+-
+-    unsigned int utc_timestamp = pmic_rtc_get_utc_sec();
+-
+-    if (SWIMMING_STATUS_START == algoresult->status) {
+-        swimming_data.utc_time = utc_timestamp;
+-    } else if (SWIMMING_STATUS_TRIP_FINISHED == algoresult->status) {
++    if (!algoresult) return;
++
++    unsigned int utc_timestamp = pmic_rtc_get_utc_sec();
++
++    if (SWIMMING_STATUS_START == algoresult->status) {
++        swimming_data.utc_time = utc_timestamp;
++    } else if (SWIMMING_STATUS_TRIP_FINISHED == algoresult->status) {
+         Sensor_Item *item = NULL;
+         SensorItemInfo *node = NULL;
+ 
+         swimming_data.axis = (int16_t)algoresult->swimming_type;
+         swimming_data.ix = (int32_t)algoresult->trips;
+         swimming_data.iy = (int32_t)algoresult->strokes;
+-        if (swimming_data.utc_time) {
++        if (swimming_data.utc_time) {
+             swimming_data.iz = utc_timestamp - swimming_data.utc_time;
+-            swimming_data.utc_time = utc_timestamp;
+-        } else {
++            swimming_data.utc_time = utc_timestamp;
++        } else {
+             SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s[%d] trip finished without start time\n", __func__, __LINE__);
+             swimming_data.iz = (int32_t)algoresult->duration_s;
+-        }
++        }
+ 
+         local_dev = get_sensor_device(TAG_ACCEL);
+         SENSOR_LL_READ(local_dev->algo_list, node) {
+@@ -51,7 +50,7 @@ void sensor_algo_swimming_analysis_callback(swimming_analysis_res_t *algoresult)
+                 }
+             }
+         }
+-    }
++    }
+ 
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "this_is_swimming:st %d type %d trips %d sk %d dur %d\n", algoresult->status, algoresult->swimming_type, algoresult->trips,algoresult->strokes, algoresult->duration_s);
+ }
+@@ -64,7 +63,7 @@ void sensor_algo_swimming_analysis_init_api(SensorType type)
+     swimming_analysis_context.context.log_print = printf;
+     swimming_analysis_context.context.effective_level = ALGO_LOG_LEVEL_OFF;
+     if (swimming_analysis_context.operation_cache == NULL)
+-          return;
++          return;
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "operation_cache %p malloc size : %u\n ",
+                      (void *)swimming_analysis_context.operation_cache, sensor_algo_swimming_analysis_get_operation_cache_size(&swimming_analysis_context));
+ 
+@@ -83,10 +82,10 @@ void sensor_algo_swimming_analysis_clean_up_api(SensorType type)
+ {
+     (void)type;
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "%s[%d]\n", __func__, __LINE__);
+-
+-    //关闭前如果发现有可以上报的趟数，需要立即上报，然后再关闭，避免丢失数据
+-    sensor_algo_swimming_analysis_check_residue(&swimming_analysis_context);
+-
++
++    //关闭前如果发现有可以上报的趟数，需要立即上报，然后再关闭，避免丢失数据
++    sensor_algo_swimming_analysis_check_residue(&swimming_analysis_context);
++
+     if (swimming_analysis_context.operation_cache != NULL) {
+         free(swimming_analysis_context.operation_cache);
+     }
+@@ -94,15 +93,13 @@ void sensor_algo_swimming_analysis_clean_up_api(SensorType type)
+ }
+ 
+ /*
+- *
++ *
+  */
+ void sensor_algo_swimming_analysis_process_api(SensorType type, void *data, uint32_t size)
+ {
+     (void)type;
+     (void)size;
+     if (swimming_analysis_context.operation_cache && data) {
+-        sensor_algo_swimming_analysis_process(&swimming_analysis_context, data);
+-    }
++        sensor_algo_swimming_analysis_process(&swimming_analysis_context, data);
++    }
+ }
+-
+-#endif
+diff --git a/libsensoralg/sensor_temperature_api.c b/libsensoralg/sensor_temperature_api.c
+index 6d0e9ef..db81daa 100644
+--- a/libsensoralg/sensor_temperature_api.c
++++ b/libsensoralg/sensor_temperature_api.c
+@@ -1,7 +1,6 @@
+ #include "sensor_temperature_api.h"
+ #include "sensor_algo_api.h"
+ 
+-#ifdef ALGO_SUPPORT_TEMPERATURE_FUNC
+ 
+ #define TEMPERATURE_BUF_SIZE_MAX    128
+ static char temperature_buf[TEMPERATURE_BUF_SIZE_MAX];
+@@ -13,4 +12,3 @@ void sensor_temperature_tsrb_init(Sensor_Item *item)
+     item->rb = &temperature_rb;
+     item->rb_min_size = sizeof(struct sensor_dat_point_t);
+ }
+-#endif
+diff --git a/libsensoralg/sensor_tilt_api.c b/libsensoralg/sensor_tilt_api.c
+index 1eda926..ccc6ace 100644
+--- a/libsensoralg/sensor_tilt_api.c
++++ b/libsensoralg/sensor_tilt_api.c
+@@ -6,7 +6,6 @@
+ #endif
+ #include "sensorhub_interface.h"
+ 
+-#ifdef ALGO_SUPPORT_TILT_FUNC
+ 
+ /*
+  * 只要LIGHT_OFF_DELAY_NS保证大于一批fifo_len数据遍历算法的总时间即可，避免连续上报两次light off
+@@ -161,4 +160,3 @@ void sensor_algo_tilt_process_api(SensorType type, void *data, uint32_t size)
+         sensor_algo_light_off_process(&light_off_context, data, sensor_algo_light_off_callback);
+     }
+ }
+-#endif
+diff --git a/libsensoralg/sensor_uv_api.c b/libsensoralg/sensor_uv_api.c
+index f124236..4fa3c54 100644
+--- a/libsensoralg/sensor_uv_api.c
++++ b/libsensoralg/sensor_uv_api.c
+@@ -1,7 +1,6 @@
+ #include "sensor_uv_api.h"
+ #include "sensor_algo_api.h"
+ 
+-#ifdef ALGO_SUPPORT_UV_FUNC
+ 
+ #define UV_BUF_SIZE_MAX    64
+ static char uv_buf[UV_BUF_SIZE_MAX];
+@@ -13,4 +12,3 @@ void sensor_uv_tsrb_init(Sensor_Item *item)
+     item->rb = &uv_rb;
+     item->rb_min_size = sizeof(struct sensor_dat_point_t);
+ }
+-#endif
+diff --git a/libsensoralg/sensor_vad_raw_api.c b/libsensoralg/sensor_vad_raw_api.c
+index 7c70a01..9e70b70 100644
+--- a/libsensoralg/sensor_vad_raw_api.c
++++ b/libsensoralg/sensor_vad_raw_api.c
+@@ -1,7 +1,7 @@
+ #include "sensor_vad_raw_api.h"
+ #include "sensor_algo_api.h"
+ 
+-#ifdef USE_VAD_SENSOR
++
+ #define VAD_RAW_BUF_SIZE_MAX    128
+ 
+ static char vad_raw_buf[VAD_RAW_BUF_SIZE_MAX];
+@@ -13,4 +13,3 @@ void sensor_algo_vad_raw_tsrb_init(Sensor_Item *item)
+     item->rb = &vad_raw_rb;
+     item->rb_min_size = sizeof(struct sensor_dat_point_t);
+ }
+-#endif
+diff --git a/libsensoralg/sensor_wakeup_api.c b/libsensoralg/sensor_wakeup_api.c
+index f078a48..33bd8cf 100644
+--- a/libsensoralg/sensor_wakeup_api.c
++++ b/libsensoralg/sensor_wakeup_api.c
+@@ -1,6 +1,5 @@
+ #include "sensor_wakeup_api.h"
+ 
+-#ifdef ALGO_SUPPORT_WAKEUP_FUNC
+ 
+ /* 由于wakeup事件是立即上报不缓存,这里只设置数组的数量为2组 */
+ #define WAKEUP_BUF_SIZE_MAX    64
+@@ -85,4 +84,3 @@ void sensor_algo_wakeup_process(SensorType type, void *data, uint32_t size)
+     }
+     sensor_algo_wakeup_event_out(wakeup_event);
+ }
+-#endif
+diff --git a/libsensoralg/sleep/meson.build b/libsensoralg/sleep/meson.build
+index efb99e0..81af514 100644
+--- a/libsensoralg/sleep/meson.build
++++ b/libsensoralg/sleep/meson.build
+@@ -12,6 +12,7 @@ sleep_inc = include_directories(
+ sleep_lib = static_library(
+     'sleep_lib',
+     sleep_src,
++    c_args: ['-D__LIBSLEEP_BUILD__'],
+     include_directories : [sleep_inc],
+     dependencies : [config_dep, sasos_dep, component_dep],
+ )
+@@ -21,4 +22,6 @@ sleep_lib_dep = declare_dependency(
+     include_directories : [sleep_inc]
+ )
+ 
+-combined_dependencies += [sleep_lib_dep]
+\ No newline at end of file
++if config_data.get('CONFIG_ALG_SLEEP_INTEGRATION', 0) == 1
++  combined_dependencies += [sleep_lib_dep]
++endif
+diff --git a/libsensoralg/sleep/sleep.c b/libsensoralg/sleep/sleep.c
+index 77509a5..6f54d27 100644
+--- a/libsensoralg/sleep/sleep.c
++++ b/libsensoralg/sleep/sleep.c
+@@ -1,5 +1,3 @@
+-#ifdef CONFIG_ALG_SLEEP_INTEGRATION
+-
+ #define TEMP 0
+ #define FALCON_SAVE_MORE_DAT_ONCE 1
+ 
+@@ -580,5 +578,3 @@ void sensorhub_sync_sleep_param(sleep_param_t *sleep_param)
+     SLEEP_LOGD(": sync sleep param");
+     sleep_param_init(sleep_param);
+ }
+-
+-#endif
+diff --git a/libsensoralg/sleep/sleep.h b/libsensoralg/sleep/sleep.h
+index 93067f2..6d23e2d 100644
+--- a/libsensoralg/sleep/sleep.h
++++ b/libsensoralg/sleep/sleep.h
+@@ -1,4 +1,3 @@
+-#ifdef CONFIG_ALG_SLEEP_INTEGRATION
+ #ifndef SLEEP_H
+ #define SLEEP_H
+ 
+@@ -97,7 +96,6 @@ uint32_t get_t_sleep_end_time(void);
+ sleep_setting_info_t *get_sleep_set_info(void);
+ 
+ void reset_last_time_postureval(void);
+-bool wt_update_motion_state(struct sensor_dat_point_t *points);
+ void save_sleep_summary_record(uint32_t data, uint32_t timestamp);
+ void save_active_posture_data_task(uint32_t data, uint32_t timestamp);
+ bool sleep_start_permit_get(void);
+@@ -129,12 +127,20 @@ void terminate_sleep_on_low_battery_or_shutdown(void);
+ void set_sleep_set_info(sleep_setting_info_t *info);
+ void set_sleep_set_monitor_on_off(uint32_t on_or_off);
+ void ui_out_of_sleep_event(void);
+-void check_sleep_data_update(void);
+ bool is_sleep(void);
+ void sensorhub_sync_sleep_param(sleep_param_t *sleep_param);
+ 
++// Not only sleep module internal calls
++#if defined(__LIBSLEEP_BUILD__) || defined CONFIG_ALG_SLEEP_INTEGRATION
++void check_sleep_data_update(void);
++bool wt_update_motion_state(struct sensor_dat_point_t *points);
++#else
++static inline void check_sleep_data_update(void) {}
++static inline bool wt_update_motion_state(struct sensor_dat_point_t *points) { (void)points; return false; }
++#endif
++
+ #ifdef __cplusplus
+ } /* extern "C" */
+ #endif
+-#endif
++
+ #endif
+diff --git a/libsensoralg/twotap/meson.build b/libsensoralg/twotap/meson.build
+index 0b6d268..69cecf8 100644
+--- a/libsensoralg/twotap/meson.build
++++ b/libsensoralg/twotap/meson.build
+@@ -32,4 +32,6 @@ twotap_dep = declare_dependency(
+   dependencies: [config_dep, sasos_dep, component_dep]
+ )
+ 
+-combined_dependencies += [twotap_dep]
+\ No newline at end of file
++if config_data.get('CONFIG_ALG_TWOTAP_DETECTION', 0) == 1
++  combined_dependencies += [twotap_dep]
++endif
+diff --git a/libsensoralg/twotap/sensor_twotap_detection_api.c b/libsensoralg/twotap/sensor_twotap_detection_api.c
+index 5fee977..bf64703 100644
+--- a/libsensoralg/twotap/sensor_twotap_detection_api.c
++++ b/libsensoralg/twotap/sensor_twotap_detection_api.c
+@@ -11,7 +11,6 @@
+ #include "component/include/circular_dataset.h"
+ #endif
+ 
+-#ifdef CONFIG_ALG_TWOTAP_DETECTION
+ 
+ #define TWOTAP_BUF_SIZE_MAX    64 /* 最多缓存两组数组 */
+ #define ALGO_FAST_TEST 0
+@@ -105,4 +104,3 @@ void sensor_algo_twotap_detection_process_api(SensorType type, void *data, uint3
+     sensor_algo_twotap_detection_process(&twotap_detection_algo_context, data, sensor_algo_twotap_detection_callback);
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s() line %d\n", __func__, __LINE__);
+ }
+-#endif
+diff --git a/meson.build b/meson.build
+index 96e1d50..c6b3c75 100644
+--- a/meson.build
++++ b/meson.build
+@@ -17,6 +17,7 @@ keyval = import('keyval')
+ ss = import('sourceset')
+ #fs = import('fs')
+ 
++root_dir = meson.project_source_root()
+ src_ss = ss.source_set()
+ combined_dependencies = []
+ all_inc = []
+diff --git a/rpc/sensorhub_rpc_server.c b/rpc/sensorhub_rpc_server.c
+index b06f1c2..4cca1ec 100644
+--- a/rpc/sensorhub_rpc_server.c
++++ b/rpc/sensorhub_rpc_server.c
+@@ -12,23 +12,13 @@
+ #include "sensor_algo_api.h"
+ #include "sensor_fall_detection_api.h"
+ #include "barometric_sensor_list.h"
+-#ifdef USE_CONFIG_24H_MONITOR
+ #include "sensorhub_24h_task.h"
+ #include "sensorhub_task.h"
+-// #ifdef USE_SPO2_ALGO
+-// #include "oxygen.h"
+-// #endif
+-#if defined(USE_VP_ALGO) && (USE_LV_WATCH_BLOOD_PRESSURE)
+ #include "blood_pressure.h"
+-#endif
+-#if defined(USE_BG_ALGO) && (USE_LV_WATCH_BLOOD_GLUCOSE)
+ #include "blood_glucose.h"
+-#endif
+-#if defined(USE_SDNN_ALGO) || (defined(USE_HRV_SERVICE_ALGO) && defined(USE_RRI_ALGO))
+ #include "sensorhub_pressure.h"
+ #include "sensorhub_pressure_common.h"
+-#endif
+-#endif
++
+ 
+ #define REPLY_COMMON_BUF_MAX    128
+ 
+@@ -173,9 +163,7 @@ static int sensorhub_exec_shutdown(rpc_shub_sensor_supports_t *sensor_supports)
+     for (type = 0; type < MaxSensorType; type++) {
+         if (sensor_supports->enable[type]) {
+             if (type == Asr24hMonitor) {
+-#ifdef USE_CONFIG_24H_MONITOR
+                 set_24h_monitor_attribute(get_work_flag_queue(), SET_24H_MONITOR_START_OR_CLOSE, 0);
+-#endif
+                 continue;
+             }
+             _sensor_hal_sensors_release_all(type);
+@@ -185,12 +173,10 @@ static int sensorhub_exec_shutdown(rpc_shub_sensor_supports_t *sensor_supports)
+     /* sync sleep data immediately */
+     terminate_sleep_on_low_battery_or_shutdown();
+ 
+-#ifdef USE_CONFIG_24H_MONITOR
+     /* sync 24h sensor data immediately */
+     wt_send_all_oneday_sensor_data();
+     /* sync sensor algo result immediately */
+     wt_report_buffer_data();
+-#endif
+ 
+     sensorhub_rpc_request_shutdown_custom();
+     return RPC_SUCCESS;
+@@ -331,11 +317,10 @@ static void rpc_response_handle(const rpc_request_t *request)
+         case SENSORHUB_RPC_REQUSET_SENSOR_TYPE:
+             request_info = (rpc_shub_request_info_t *)(request->in_data);
+             SENSOR_ASSERT(request_info != NULL);
+-#ifdef USE_CONFIG_24H_MONITOR
+             if (hr_sensor_24h_handle(true, request_info->type, request_info->period, p, reply)) {
+                 break;
+             }
+-#endif
++
+             ret = sensorhub_request_sensor_type(request_info, &req_handle);
+ 
+             count = get_need_sensor_tag_count(request_info->type);
+@@ -367,11 +352,9 @@ static void rpc_response_handle(const rpc_request_t *request)
+             release_info = (rpc_shub_release_info_t *)(request->in_data);
+             SENSOR_ASSERT(release_info != NULL);
+             ret = sensorhub_release_sensor_type(release_info);
+-#ifdef USE_CONFIG_24H_MONITOR
+             if (hr_sensor_24h_handle(false, release_info->type, 0, p, reply)) {
+                 break;
+             }
+-#endif
+             count = get_need_sensor_tag_count(release_info->type);
+             sensor_type_convert_to_sensor_tag(release_info->type, tag);
+ 
+@@ -590,7 +573,6 @@ static void rpc_response_handle(const rpc_request_t *request)
+             }
+ #endif
+             break;
+-#ifdef USE_CONFIG_24H_MONITOR
+         case SENSORHUB_RPC_SET_24H_ATTRIBUTE:
+             sensor_24h_info = (rpc_shub_24h_info_t *)(request->in_data);
+             type = sensor_24h_info->type;
+@@ -619,26 +601,21 @@ static void rpc_response_handle(const rpc_request_t *request)
+         case SENSORHUB_RPC_REQUEST_ALL_SENSOR_DATA:
+             send_event_to_sensorhub(EVENT_SENSORHUB_SYNC_ALL_DATA_TO_AP, 0);
+             break;
+-#if defined(USE_SDNN_ALGO) || (defined(USE_HRV_SERVICE_ALGO) && defined(USE_RRI_ALGO))
+         case SENSORHUB_RPC_SET_PRESSURE_THRESHOLD:
+             common_info = (rpc_shub_common_info_t *)(request->in_data);
+             set_pressure_threshold(common_info->tag, common_info->status);
+             break;
+-#endif
+         case SENSORHUB_RPC_SET_PPG_MEASURE_HIGHEST:
+             common_info = (rpc_shub_common_info_t *)(request->in_data);
+             set_ppg_measure_highest(common_info->status);
+             SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "shub rpc server ppg measure highest = %d", common_info->status);
+             break;
+-#endif
+         case SENSORHUB_RPC_SEND_SOUND_DATA:
+             shub_sound_data_receive(request, reply, p);
+             break;
+         case SENSORHUB_RPC_SEND_STANDARD_AIR_PRESSURE:
+-#ifdef CONFIG_BARO
+             pr_data = (rpc_shub_air_pressure_data_t *)(request->in_data);
+             sensorhub_update_air_pressure_value(pr_data);
+-#endif
+             break;
+ #ifdef SLEEP_INPUT_DATA_SAVE_ENABLE
+         case SENSORHUB_RPC_SLEEP_INPUT_DATA_SETTING:
+@@ -656,12 +633,10 @@ static void rpc_response_handle(const rpc_request_t *request)
+             SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "sensorhub rpc recive engineeering gyro setting%u", common_info->status);
+             set_sensorhub_engineering_gyro_setting(common_info->status);
+             break;
+-#if defined(USE_BG_ALGO) && (USE_LV_WATCH_BLOOD_GLUCOSE)
+         case SENSORHUB_RPC_BLOOD_GLUCOSE_MODELING:
+             bg_modeling_info_t *info = (bg_modeling_info_t *)(request->in_data);
+             set_bg_modeling_info(info);
+             break;
+-#endif
+         case SENSORHUB_RPC_SYNC_SWIMMING_POOL_LENGTH:
+             common_info = (rpc_shub_common_info_t *)(request->in_data);
+             sensor_set_swimming_poolLen(common_info->status);
+diff --git a/sensor.c b/sensor.c
+index de4ebfd..f85c669 100644
+--- a/sensor.c
++++ b/sensor.c
+@@ -97,7 +97,7 @@ static void *gsensor_monitor_timer;                     /*Used to monitor whethe
+ static uint8_t accel_data_error_count;
+ 
+ static uint8_t shuting_down_flag;
+-
++
+ static uint64_t event_flag_timestamp;
+ 
+ static int sensor_common_data_read(SensorTag tag);
+@@ -270,19 +270,19 @@ void sensor_algo_step_process_result_callback(uint32_t flag)
+         accel_data_error_count++;
+     }
+ }
+-
++
+ void update_sensor_dev_interval_time(SensorDevice *dev, uint32_t fifo_data_number)
+ {
+     dev->new_timestamp *= 1000000; /* 单位ns */
+-    uint64_t origin_new_timestamp = dev->new_timestamp;
+-
++    uint64_t origin_new_timestamp = dev->new_timestamp;
++
+     if (dev->old_timestamp) {
+-        dev->new_timestamp += dev->timestamp_offset; /* 基于offset校正new_timestamp，保证时间戳永远递增 */
++        dev->new_timestamp += dev->timestamp_offset; /* 基于offset校正new_timestamp，保证时间戳永远递增 */
+         SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "%s[%d] num %lu old %llu new %llu offset %llu\n", __func__, __LINE__,
+-                                                                 fifo_data_number,
+-                                                                 dev->old_timestamp,
+-                                                                 dev->new_timestamp,
+-                                                                 dev->timestamp_offset);
++                                                                 fifo_data_number,
++                                                                 dev->old_timestamp,
++                                                                 dev->new_timestamp,
++                                                                 dev->timestamp_offset);
+         if (dev->old_timestamp < dev->new_timestamp) {
+             dev->interval_time = (dev->new_timestamp - dev->old_timestamp) / fifo_data_number;
+         } else {
+@@ -292,15 +292,15 @@ void update_sensor_dev_interval_time(SensorDevice *dev, uint32_t fifo_data_numbe
+             }
+             else {
+                 dev->interval_time = 1000000000 / dev->info->odr; /* 单位ns */
+-            }
+-            uint64_t next_goal_timestamp = dev->old_timestamp + dev->interval_time * fifo_data_number;
+-            dev->timestamp_offset = next_goal_timestamp - origin_new_timestamp;
+-            dev->new_timestamp = next_goal_timestamp; /* 更新offset，再次校正new_timestamp，保证时间戳永远递增 */
++            }
++            uint64_t next_goal_timestamp = dev->old_timestamp + dev->interval_time * fifo_data_number;
++            dev->timestamp_offset = next_goal_timestamp - origin_new_timestamp;
++            dev->new_timestamp = next_goal_timestamp; /* 更新offset，再次校正new_timestamp，保证时间戳永远递增 */
+             SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "%s[%d] origin %llu goal %llu offset %llu new %llu\n", __func__, __LINE__,
+-                                                                          origin_new_timestamp,
+-                                                                          next_goal_timestamp,
+-                                                                          dev->timestamp_offset,
+-                                                                          dev->new_timestamp);
++                                                                          origin_new_timestamp,
++                                                                          next_goal_timestamp,
++                                                                          dev->timestamp_offset,
++                                                                          dev->new_timestamp);
+         }
+     }
+     else {
+@@ -311,7 +311,7 @@ void update_sensor_dev_interval_time(SensorDevice *dev, uint32_t fifo_data_numbe
+         else {
+             dev->interval_time = 1000000000 / dev->info->odr; /* 单位ns */
+         }
+-        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "%s[%d] interval_time %llu new %llu\n", __func__, __LINE__, dev->interval_time, dev->new_timestamp);
++        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "%s[%d] interval_time %llu new %llu\n", __func__, __LINE__, dev->interval_time, dev->new_timestamp);
+     }
+ }
+ 
+@@ -693,10 +693,10 @@ static void gsensor_dynamic_adjustment_odr_and_fifo_watermark(SensorDevice *sens
+     int AsrStepCount_is_requested = 0;
+     int Accel_is_requested = 0;
+     int AsrFalldetect_is_requested = 0;
+-#ifdef SENSOR_RAW_DATA_SAVE_ENABLE
++#ifdef SENSOR_RAW_DATA_SAVE_ENABLE
+     int AsrAccelRawData_is_requested = 0;
+     int AsrGyroRawData_is_requested = 0;
+-#endif
++#endif
+     int ret = 0;
+ 
+     if (!sensor) {
+@@ -721,8 +721,8 @@ static void gsensor_dynamic_adjustment_odr_and_fifo_watermark(SensorDevice *sens
+         if (node && (node->type == AsrFallDetect)) {
+             AsrFalldetect_is_requested = 1;
+         }
+-
+-#ifdef SENSOR_RAW_DATA_SAVE_ENABLE
++
++#ifdef SENSOR_RAW_DATA_SAVE_ENABLE
+         if (node && (node->type == AsrAccelRawData)) {
+             AsrAccelRawData_is_requested = 1;
+         }
+@@ -730,41 +730,41 @@ static void gsensor_dynamic_adjustment_odr_and_fifo_watermark(SensorDevice *sens
+         if (node && (node->type == AsrGyroRawData)) {
+             AsrGyroRawData_is_requested = 1;
+         }
+-#endif
++#endif
+     }
+ 
+-#ifdef SENSOR_RAW_DATA_SAVE_ENABLE
++#ifdef SENSOR_RAW_DATA_SAVE_ENABLE
+     raw_data_setting_t setting = get_sensorhub_raw_data_setting();
+ #endif
+ 
+-#ifdef SENSOR_RAW_DATA_SAVE_ENABLE
++#ifdef SENSOR_RAW_DATA_SAVE_ENABLE
+     if ((AsrAccelRawData_is_requested || AsrGyroRawData_is_requested)) {
+-        if (setting.raw_data_rate == SENSOR_SAMPLING_FREQUENCY_100HZ) {
++        if (setting.raw_data_rate == SENSOR_SAMPLING_FREQUENCY_100HZ) {
+             if (setting.data_path) {
+-                fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_QUICKLY;
+-            } else {
+-                fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_100HZ;
+-            }
++                fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_QUICKLY;
++            } else {
++                fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_100HZ;
++            }
+             max_odr = SENSOR_SAMPLING_FREQUENCY_100HZ;  // 100hz
+         }
+         else if (setting.raw_data_rate == SENSOR_SAMPLING_FREQUENCY_50HZ) {
+             if (setting.data_path) {
+-                fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_QUICKLY;
+-            } else {
+-                fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_50HZ;
+-            }
++                fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_QUICKLY;
++            } else {
++                fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_50HZ;
++            }
+             max_odr = SENSOR_SAMPLING_FREQUENCY_50HZ;  // 50hz
+-        }
++        }
+         else if (setting.raw_data_rate == SENSOR_SAMPLING_FREQUENCY_25HZ) {
+             if (setting.data_path) {
+-                fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_QUICKLY;
+-            } else {
+-                fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_25HZ;
+-            }
++                fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_QUICKLY;
++            } else {
++                fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_25HZ;
++            }
+             max_odr = SENSOR_SAMPLING_FREQUENCY_25HZ;  // 25hz
+-        }
++        }
+     }
+-    else
++    else
+ #endif
+     if (AsrTilt_is_requested) {
+         if (GSENSOR_FIFO_WATER_MARK_LEVEL_ASRTILT > fifo_depth) {
+@@ -789,7 +789,7 @@ static void gsensor_dynamic_adjustment_odr_and_fifo_watermark(SensorDevice *sens
+         fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_ASRSTEPSTATISTICS;
+         max_odr = 25;
+     }
+-
++
+     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "%s[%d] fifo_depth %u max_odr %u\n", __func__, __LINE__, fifo_depth, max_odr);
+ 
+     if ((sensor->info->fifo_wm != fifo_depth) || flag) {
+@@ -1132,7 +1132,7 @@ uint32_t sensor_close(SensorTag tag, SensorItemInfo item_info)
+             break;
+         }
+     }
+-
++
+     /* ACCEL和GYRO在release的时候都做一次odr和fw的决策，这样能够使得dev->info->fw恢复正常值 */
+     if ((tag == TAG_ACCEL) || (tag == TAG_GYRO)) {
+         gsensor_dynamic_adjustment_odr_and_fifo_watermark(sensor, 0);
+@@ -1251,13 +1251,13 @@ static int32_t sensor_recovery(SensorDevice *dev)
+     uint8_t sensor_on = 0;
+ 
+     if ((dev) && (dev->state & SENSOR_OPEN) && ((dev->tag == TAG_ACCEL) || (dev->tag == TAG_GYRO))) {
+-
+-        sensor_take_mutex(&dev->mutex);
+-
++
++        sensor_take_mutex(&dev->mutex);
++
+         dev->old_timestamp = 0;
+         dev->new_timestamp = sensor_get_ms(); /* 这里new_timestamp不能清零，防止在sensor出现异常不来中断retry恢复回来的第一组数据时间戳异常 */
+         /* dev->interval_time使用之前sensor正常工作时计算出的interval_time,这里只更新old_timestamp防止因为长时间中断不来出现interval_time计算失真 */
+-        sensor_i2c_recovery(dev->tag);
++        sensor_i2c_recovery(dev->tag);
+         sensor_on = 0;
+         ret |= dev->ops->control(dev, SENSOR_CTRL_SET_POWER, &sensor_on);
+         sensor_on = 1;
+@@ -1265,8 +1265,8 @@ static int32_t sensor_recovery(SensorDevice *dev)
+         ret |= dev->ops->control(dev, SENSOR_CTRL_SET_RANGE, NULL);
+ 
+         gsensor_dynamic_adjustment_odr_and_fifo_watermark(dev, 1);
+-
+-        sensor_release_mutex(&dev->mutex);
++
++        sensor_release_mutex(&dev->mutex);
+ 
+         /* 无论sensor以什么工作模式工作，在sensor recovery时都可以调用sensor_read函数获取数据，获取到的数据发送给sensorhub task */
+         ret |= sensor_common_data_read(dev->tag);
+@@ -1523,13 +1523,13 @@ static int sensor_reset(SensorTag tag)
+     if (!dev) {
+         return ret;
+     }
+-
+-    if (dev->state == SENSOR_CLOSE) {
+-        return IOT_ERR_S_SUCCESS;
+-    }
+-
++
++    if (dev->state == SENSOR_CLOSE) {
++        return IOT_ERR_S_SUCCESS;
++    }
++
+     sensor_take_mutex(&dev->mutex);
+-
++
+     /* 关闭和重新打开一次sensor对sensor做一次reset */
+     ret = dev->ops->control(dev, SENSOR_CTRL_SET_POWER, &arg);
+     arg = 1;
+@@ -1544,7 +1544,7 @@ static int sensor_reset(SensorTag tag)
+         SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "%s, sensor %d reset failed!", __func__, dev->tag);
+         dev->state |= SENSOR_FAIL;
+     }
+-    sensor_release_mutex(&dev->mutex);
++    sensor_release_mutex(&dev->mutex);
+ 
+     return ret;
+ }
+@@ -1641,15 +1641,15 @@ void vad_sensor_bhp_irq_handler(void *arg)
+     sensor_common_irq_handler(TAG_VAD);
+ }
+ #endif
+-
+-static void set_new_timestamp_for_sensor_device(SensorDevice *dev)
+-{
+-    if (!dev) {
+-       return;
+-    }
+-    dev->new_timestamp = event_flag_timestamp;
+-}
+-
++
++static void set_new_timestamp_for_sensor_device(SensorDevice *dev)
++{
++    if (!dev) {
++       return;
++    }
++    dev->new_timestamp = event_flag_timestamp;
++}
++
+ #ifdef SENSOR_HUB_APP
+ static void *sensor_run_loop_thread(void *param)
+ #else
+@@ -1676,7 +1676,7 @@ static void sensor_run_loop_thread(void *param)
+         flag = sensor_wait_user_event_flag(sensor_event_flag, SENSOR_ALL_FLAG, SENSOR_USER_FLAG_OR_CLEAR, SENSOR_USER_FLAG_WAIT_FOREVER);
+ 
+         sensor_task_state = 1;
+-        event_flag_timestamp = sensor_get_ms();
++        event_flag_timestamp = sensor_get_ms();
+ 
+ #ifdef USE_SENSOR_DEBUG_RECORD
+         last_time_sensor_r_task = get_today_current_sec_timestamps();
+@@ -1699,24 +1699,20 @@ static void sensor_run_loop_thread(void *param)
+         }
+ 
+         if (flag & SENSOR_GSENSOR_IRQ_FLAG) {
+-
+-#ifdef USE_LSM6DSO_WAKEUP
+             dev = get_sensor_device(TAG_WAKEUP);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             if (sensor_is_open_or_close(dev)) {
+                 sensor_common_data_read(TAG_WAKEUP);
+             }
+-#endif
+ 
+-#ifdef LSM6DSO_ORIENTATION_EVENT_MAP_INT1
+             dev = get_sensor_device(TAG_ORIENTATION);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             if (sensor_is_open_or_close(dev)) {
+                 sensor_common_data_read(TAG_ORIENTATION);
+             }
+-#endif
++
+             dev = get_sensor_device(TAG_ACCEL);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             if (sensor_is_open_or_close(dev)) {
+                 gsensor_monitor_timer_stop();
+ 
+@@ -1752,29 +1748,27 @@ static void sensor_run_loop_thread(void *param)
+             }
+ #ifndef A_G_DATA_ALTERNATING_INPUT
+             dev = get_sensor_device(TAG_GYRO);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             if (sensor_is_open_or_close(dev)) {
+                 sensor_common_data_read(TAG_GYRO);
+             }
+ #endif
+             dev = get_sensor_device(TAG_STEP);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             if (sensor_is_open_or_close(dev)) {
+                 sensor_common_data_read(TAG_STEP);
+             }
+         }
+ 
+-#if defined(USE_LSM6DSO_ORIENTATION) && defined(LSM6DSO_ORIENTATION_EVENT_MAP_INT2)
+         if (flag & SENSOR_GSENSOR_ORIENTATION_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_ORIENTATION);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             sensor_common_data_read(TAG_ORIENTATION);
+         }
+-#endif
+ 
+         if (flag & SENSOR_MSENSOR_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_MAG);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             ret = sensor_common_data_read(TAG_MAG);
+             if (ret) {
+                 sensor_reset(TAG_MAG);
+@@ -1783,7 +1777,7 @@ static void sensor_run_loop_thread(void *param)
+ 
+         if (flag & SENSOR_ALS_SENSOR_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_ALS);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             ret = sensor_common_data_read(TAG_ALS);
+             if (ret) {
+                 sensor_reset(TAG_ALS);
+@@ -1792,7 +1786,7 @@ static void sensor_run_loop_thread(void *param)
+ 
+         if (flag & SENSOR_BARO_SENSOR_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_BAROMETER);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             ret = sensor_common_data_read(TAG_BAROMETER);
+             if (ret) {
+                 sensor_reset(TAG_BAROMETER);
+@@ -1801,7 +1795,7 @@ static void sensor_run_loop_thread(void *param)
+ 
+         if (flag & SENSOR_PS_SENSOR_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_PS);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             ret = sensor_common_data_read(TAG_PS);
+             if (ret) {
+                 sensor_reset(TAG_PS);
+@@ -1810,7 +1804,7 @@ static void sensor_run_loop_thread(void *param)
+ 
+         if (flag & SENSOR_TEMPERATURE_SENSOR_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_TEMPERATURE);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             ret = sensor_common_data_read(TAG_TEMPERATURE);
+             if (ret) {
+                 sensor_reset(TAG_TEMPERATURE);
+@@ -1819,22 +1813,19 @@ static void sensor_run_loop_thread(void *param)
+ 
+         if (flag & SENSOR_UV_SENSOR_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_UV);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             ret = sensor_common_data_read(TAG_UV);
+             if (ret) {
+                 sensor_reset(TAG_UV);
+             }
+         }
+ 
+-#ifdef USE_VAD_SENSOR
+         if (flag & SENSOR_VAD_SENSOR_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_VAD);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             sensor_common_data_read(TAG_VAD);
+         }
+-#endif
+ 
+-#ifdef USE_PPG_ACCEL
+         if (flag & SENSOR_PPG_ACCEL_SENSOR_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_PPG_ACCEL);
+             set_new_timestamp_for_sensor_device(dev);
+@@ -1846,70 +1837,70 @@ static void sensor_run_loop_thread(void *param)
+                 }
+             }
+         }
+-#endif
++
+         if (flag & SENSOR_HR_SENSOR_HRD_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_HEART);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             sensor_common_data_read(TAG_HEART);
+         }
+         else if (flag & SENSOR_HR_SENSOR_SPO2_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_SPO2);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             sensor_common_data_read(TAG_SPO2);
+         }
+         else if (flag & SENSOR_HR_SENSOR_RRI_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_RRI);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             sensor_common_data_read(TAG_RRI);
+         }
+         else if (flag & SENSOR_HR_SENSOR_OFFBODY_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_OFFBODY);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             sensor_common_data_read(TAG_OFFBODY);
+         }
+         else if (flag & SENSOR_HR_SENSOR_PRESSURE_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_PRESSURE);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             sensor_common_data_read(TAG_PRESSURE);
+         }
+         else if (flag & SENSOR_HR_SENSOR_HRV_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_HRV);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             sensor_common_data_read(TAG_HRV);
+         }
+         else if (flag & SENSOR_HR_SENSOR_GLU_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_GLU);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             sensor_common_data_read(TAG_GLU);
+         }
+         else if (flag & SENSOR_HR_SENSOR_BP_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_BP);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             sensor_common_data_read(TAG_BP);
+         }
+         else if (flag & SENSOR_HR_SENSOR_RR_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_RR);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             sensor_common_data_read(TAG_RR);
+         }
+         else if (flag & SENSOR_HR_SENSOR_LEAK_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_HR_LEAK);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             sensor_common_data_read(TAG_HR_LEAK);
+         }
+         else if (flag & SENSOR_HR_SENSOR_IR_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_HR_IR);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             sensor_common_data_read(TAG_HR_IR);
+         }
+         else if (flag & SENSOR_HR_SENSOR_BIO_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_HR_BIO);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             sensor_common_data_read(TAG_HR_BIO);
+         }
+         else if (flag & SENSOR_HR_SENSOR_COMBINE_IRQ_FLAG) {
+             dev = get_sensor_device(TAG_COMBINE);
+-            set_new_timestamp_for_sensor_device(dev);
++            set_new_timestamp_for_sensor_device(dev);
+             sensor_common_data_read(TAG_COMBINE);
+         }
+ #ifdef USE_CRANEW_SPORT
+@@ -1933,17 +1924,17 @@ static void algo_init_for_all_sensors(void)
+     sensor_algo_set_log_level(ALGO_LOG_LEVEL_OFF);
+ }
+ #endif
+-
+-/*
+- * sensor_i2c_dev_all_init() 整个系统生命周期只能调用一次
+- */
++
++/*
++ * sensor_i2c_dev_all_init() 整个系统生命周期只能调用一次
++ */
+ void sensor_i2c_dev_all_init(void)
+ {
+ #if defined SENSOR_HUB_APP
+-    /* i2c pin 上下电初始化必须先跑。函数没有i2c的锁保护。所以只能初始化执行一次 */
++    /* i2c pin 上下电初始化必须先跑。函数没有i2c的锁保护。所以只能初始化执行一次 */
+     sensor_i2c_pin_init();
+-
+-    /* sasos初始化i2c的，新建立锁保护。也只能初始化执行一次， i2c恢复请使用sensor_i2c_recovery */
++
++    /* sasos初始化i2c的，新建立锁保护。也只能初始化执行一次， i2c恢复请使用sensor_i2c_recovery */
+     sensor_i2c_init(SYS_I2C0, sensor_i2c0_pin_reset);
+     sensor_i2c_init(SYS_I2C1, sensor_i2c1_pin_reset);
+     sensor_i2c_init(SYS_I2C2, sensor_i2c2_pin_reset);
+diff --git a/sensor_drv/hr_sensor/hr_sensor_list.c b/sensor_drv/hr_sensor/hr_sensor_list.c
+index 2f5ee01..7c81053 100644
+--- a/sensor_drv/hr_sensor/hr_sensor_list.c
++++ b/sensor_drv/hr_sensor/hr_sensor_list.c
+@@ -1,12 +1,18 @@
+ #include "hr_sensor_list.h"
+ #include "sensor_heartrate_api.h"
++#include "sensorhub_rpc_client.h"
+ 
+ #ifdef USE_HR_SENSOR_PAH8112
+ #include "pah8112es.h"
+ #include "pah_comm.h"
++#else
++#include "pah_comm.h"
+ #endif
+ #ifdef USE_HR_SENSOR_PAH8151HU
+ #include "pah8151hu.h"
++#include "pah_815x_main.h"
++#else
++#include "pah_815x_main.h"
+ #endif
+ #ifdef USE_HR_SENSOR_HRS3300
+ #include "hrs3300/hrs330x.h"
+@@ -569,3 +575,66 @@ uint8_t get_hr_sensor_log_on(void)
+ {
+     return hr_sensor_log_on;
+ }
++
++static uint32_t debug_frame_cnt;
++
++/*
++ * max ppg and acc size
++ * ppg 200hz, wm 50; acc 50hz, wm 20. acc polling ppg, so 400ms read ppg.
++ * 400ms -> ppg = 80 * sizeof(uint32_t) = 320bytes; acc = 20 * 3 * sizeof(int16_t) = 120bytes.
++ * 1min = (320 + 120) * (60*1000/400) = 64.5k.
++ */
++static hr_sensor_ppg_debug_data_t ppg_debug_data[HR_SENSOR_DEBUG_DATA_LEN] __attribute__ ((aligned(32)));
++
++void fill_debug_data(SensorDevice *dev, void *hr_ppg_data, void *acc_data, uint32_t acc_num, uint64_t last_timestamp)
++{
++    (void)last_timestamp;
++
++    if (!hr_ppg_data) {
++        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "%s no ppg data!\n", __func__);
++        return;
++    }
++
++    if (dev->save_raw_data) {
++        ppg_debug_data[debug_frame_cnt].current_timestamp = pmic_rtc_get_utc_sec();
++        ppg_debug_data[debug_frame_cnt].algo_timestamp = (uint32_t)(dev->new_timestamp);
++        ppg_debug_data[debug_frame_cnt].frame_cnt++;
++        ppg_debug_data[debug_frame_cnt].method = dev->save_raw_data;
++        if (get_hr_sensor_model(HR_SENSOR_PAH8151HU)) {
++            ppg_data_out *ppg_data = (ppg_data_out *)hr_ppg_data;
++            memcpy(ppg_debug_data[debug_frame_cnt].ppg_data, ppg_data->ppg_raw_data, ppg_data->ch_num * ppg_data->sample_num_per_ch * sizeof(uint32_t));
++            ppg_debug_data[debug_frame_cnt].ppg_cnt = ppg_data->ch_num * ppg_data->sample_num_per_ch;
++        } else if (get_hr_sensor_model(HR_SENSOR_PAH8112)) {
++            pah_ppg_data_t *ppg_data = (pah_ppg_data_t *)hr_ppg_data;
++            memcpy(ppg_debug_data[debug_frame_cnt].ppg_data, ppg_data->buf, ppg_data->ch_num * ppg_data->fifo_data_num_per_ch * sizeof(uint32_t));
++            ppg_debug_data[debug_frame_cnt].ppg_cnt = ppg_data->ch_num * ppg_data->fifo_data_num_per_ch;
++        }
++
++        if (acc_data != NULL && acc_num > 0) {
++            memcpy(ppg_debug_data[debug_frame_cnt].acc_data, acc_data, acc_num * 3 * sizeof(int16_t));
++            ppg_debug_data[debug_frame_cnt].acc_cnt = acc_num;
++        }
++
++        debug_frame_cnt++;
++
++        if (dev->save_raw_data == RAW_DATA_REPORT_UI) {
++            sensorhub_rpc_send_debug_data((char *)ppg_debug_data, sizeof(ppg_debug_data[0]));
++            debug_frame_cnt = 0;
++        }
++        else if (debug_frame_cnt >= HR_SENSOR_DEBUG_DATA_LEN) {
++            sensorhub_rpc_send_debug_data((char *)ppg_debug_data, sizeof(ppg_debug_data[0]) * debug_frame_cnt);
++            debug_frame_cnt = 0;
++        }
++    }
++}
++
++void finish_debug_data(SensorDevice *dev)
++{
++    if (dev->save_raw_data) {
++        if (debug_frame_cnt) {
++            sensorhub_rpc_send_debug_data((char *)ppg_debug_data, sizeof(ppg_debug_data[0]) * debug_frame_cnt);
++            debug_frame_cnt = 0;
++        }
++        memset(ppg_debug_data, 0, sizeof(ppg_debug_data));
++    }
++}
+diff --git a/sensor_drv/hr_sensor/hr_sensor_list.h b/sensor_drv/hr_sensor/hr_sensor_list.h
+index c96f285..6fa148c 100644
+--- a/sensor_drv/hr_sensor/hr_sensor_list.h
++++ b/sensor_drv/hr_sensor/hr_sensor_list.h
+@@ -1,4 +1,4 @@
+-#ifndef  __HR_SENSOR_LIST_H
++#ifndef __HR_SENSOR_LIST_H
+ #define __HR_SENSOR_LIST_H
+ #include "sensor.h"
+ 
+@@ -8,6 +8,20 @@ extern "C" {
+ 
+ #define GSENSER_DATA
+ 
++#ifdef USE_HR_SENSOR_VC9213
++#define LEAK_PRE_MAX_THRESHOLD    48
++#define LEAK_CUR_MIN_THRESHOLD    100
++
++#define IR_PS_AIR_MAX_THRESHOLD   120
++#define IR_PS_TOUCH_MIN_THRESHOLD 210
++#else
++#define LEAK_PRE_MAX_THRESHOLD    48
++#define LEAK_CUR_MIN_THRESHOLD    100
++
++#define IR_PS_AIR_MAX_THRESHOLD   120
++#define IR_PS_TOUCH_MIN_THRESHOLD 210
++#endif
++
+ typedef enum {
+     HR_SENSOR_CAL_TO_AIR = 0,
+     HR_SENSOR_CAL_TO_TOUCH,
+@@ -86,7 +100,11 @@ void set_touch_result(int result);
+ 
+ void hr_sensor_irq_handler(void);
+ 
++void fill_debug_data(SensorDevice *dev, void *hr_ppg_data, void *acc_data, uint32_t acc_num, uint64_t last_timestamp);
++void finish_debug_data(SensorDevice *dev);
++
+ #ifdef __cplusplus
+ }
+ #endif
++
+ #endif
+diff --git a/sensor_drv/hr_sensor/meson.build b/sensor_drv/hr_sensor/meson.build
+index 8f88ef3..120f8ad 100644
+--- a/sensor_drv/hr_sensor/meson.build
++++ b/sensor_drv/hr_sensor/meson.build
+@@ -12,13 +12,13 @@ if config_data.get('CONFIG_HX3918', 0) == 1
+   subdir('hx3918')
+ endif
+ 
+-if config_data.get('CONFIG_PAH8151HU', 0) == 1
++#if config_data.get('CONFIG_PAH8151HU', 0) == 1
+   subdir('pah815x')
+-endif
++#endif
+ 
+-if config_data.get('CONFIG_PAH8112ES', 0) == 1
++#if config_data.get('CONFIG_PAH8112ES', 0) == 1
+   subdir('pah8112es')
+-endif
++#endif
+ 
+ if config_data.get('CONFIG_VC9202', 0) == 1
+   subdir('vc9202')
+diff --git a/sensor_drv/hr_sensor/vc9213/vc921x_driver_config.h b/sensor_drv/hr_sensor/vc9213/vc921x_driver_config.h
+index fda441a..98faf16 100644
+--- a/sensor_drv/hr_sensor/vc9213/vc921x_driver_config.h
++++ b/sensor_drv/hr_sensor/vc9213/vc921x_driver_config.h
+@@ -4,16 +4,16 @@
+  * @Date: 2023-09-22 17:39:10
+  * @LastEditTime: 2025-11-12 13:58:22
+  * @LastEditors: Tse
+- * @Description: 
++ * @Description:
+  **********************************************************************************************/
+ #ifndef __VC921x_DRIVER_CONFIG_H__
+ #define __VC921x_DRIVER_CONFIG_H__
+ 
+-#define LEAK_PRE_MAX_THRESHOLD    48
+-#define LEAK_CUR_MIN_THRESHOLD    100
++// #define LEAK_PRE_MAX_THRESHOLD    48
++// #define LEAK_CUR_MIN_THRESHOLD    100
+ 
+-#define IR_PS_AIR_MAX_THRESHOLD   120
+-#define IR_PS_TOUCH_MIN_THRESHOLD 210
++// #define IR_PS_AIR_MAX_THRESHOLD   120
++// #define IR_PS_TOUCH_MIN_THRESHOLD 210
+ 
+ #define BIO_IN                    0
+ 
+@@ -46,7 +46,7 @@ extern unsigned short int VC921x_CFG_MCU_TICK_FREQUENCY; /* extern unsigned shor
+ 
+ #define VC921x_CFG_IRQ_BY_TIMER_EN (VC921x_FUNC_DISABLE)
+ /* notice:ps_freq = ppg_freq/drop_div, and VC921x_PS_WORK_FREQUENCY_CONFIG(0). */
+-#define VC921x_CFG_DROP_REDUCE_FREQ (VC921x_FUNC_ENABLE) 
++#define VC921x_CFG_DROP_REDUCE_FREQ (VC921x_FUNC_ENABLE)
+ 
+ #define VC921x_CFG_DEFAULT_PPGGAIN_EN (1) /* 1-最小使用2倍增益, 0-最小使用单倍增益 */
+ 
+@@ -56,7 +56,7 @@ extern unsigned short int VC921x_CFG_MCU_TICK_FREQUENCY; /* extern unsigned shor
+ /* (VC921x_SLOT_CHSEL_PD11):setting ppgchx pd0+pd1, (VC921x_SLOT_CHSEL_PD01),setting pd0, (VC921x_SLOT_CHSEL_PD10),setting pd1  vc921x_core_com.h@VC921x_SLOT_CHSEL*/
+ #define VC921x_CFG_PPG_CHANNL_SELECT	(VC921x_SLOT_CHSEL_PD10)
+ /* (VC921x_BIO_CHSEL_PD11),setting biochx pd0+pd1, (VC921x_BIO_CHSEL_ETP1),setting extern touch vc921x_core_com.h@VC921x_BIO_CHSEL*/
+-#define VC921x_CFG_BIO_CHANNL_SELECT	(VC921x_BIO_CHSEL_PD11) 
++#define VC921x_CFG_BIO_CHANNL_SELECT	(VC921x_BIO_CHSEL_PD11)
+ #define VC921x_CFG_SPORT_HR_OVERSAMPLE (3) /* oversample = 2^N */
+ #define VC921x_CFG_SPORT_HR_SAMPLETIME (VC921x_SAMPLE_TIM_200US)
+ 
+@@ -94,7 +94,7 @@ extern unsigned short int VC921x_WEAR_PARAM_BIO_ABS_DROP; /* extern unsigned sho
+ #define VC921x_PPG_CURT       0x40
+ #define VC921x_PPG_RESISTANCE 9 /* 9 ~ 4.48M */
+ #define VC921x_PPG_SPORT_DFTRES  6
+-#define VC921x_PPG_SPORT_MINCUR  0x40 
++#define VC921x_PPG_SPORT_MINCUR  0x40
+ /* spo2 ppg cur/res config */
+ #define VC921x_SPO2_IRS_CURT       0x12
+ #define VC921x_SPO2_IRS_RESISTANCE 7 /* 7 ~ 2.24M */
+@@ -112,7 +112,7 @@ extern unsigned short int VC921x_WEAR_PARAM_BIO_ABS_DROP; /* extern unsigned sho
+ #define VC921x_PPG_CURT       0x40
+ #define VC921x_PPG_RESISTANCE 11 /* 11 ~ 4.48M */
+ #define VC921x_PPG_SPORT_DFTRES  8
+-#define VC921x_PPG_SPORT_MINCUR  0x50 
++#define VC921x_PPG_SPORT_MINCUR  0x50
+ /* spo2 ppg cur/res config */
+ #define VC921x_SPO2_IRS_CURT       0x12
+ #define VC921x_SPO2_IRS_RESISTANCE 9 /* 9 ~ 2.24M */
+diff --git a/sensor_drv/meson.build b/sensor_drv/meson.build
+index 71677c4..2fc0395 100644
+--- a/sensor_drv/meson.build
++++ b/sensor_drv/meson.build
+@@ -22,15 +22,19 @@ subdir('uvsensor')
+ subdir('3in1_sensor')
+ subdir('vadsensor')
+ 
+-sensor_drv_ss.add_all(when: 'CONFIG_ACC', if_true: acc_ss)
+-sensor_drv_ss.add_all(when: 'CONFIG_HR', if_true: hr_ss)
+-sensor_drv_ss.add_all(when: 'CONFIG_ALS', if_true: als_ss)
+-sensor_drv_ss.add_all(when: 'CONFIG_BARO', if_true: baro_ss)
+-sensor_drv_ss.add_all(when: 'CONFIG_MSENSOR', if_true: msensor_ss)
+-sensor_drv_ss.add_all(when: 'CONFIG_PSENSOR', if_true: psensor_ss)
+-sensor_drv_ss.add_all(when: 'CONFIG_TEMP', if_true: temp_ss)
+-sensor_drv_ss.add_all(when: 'CONFIG_UV', if_true: uv_ss)
+-sensor_drv_ss.add_all(when: 'CONFIG_3IN1', if_true: _3in1_ss)
+-sensor_drv_ss.add_all(when: 'CONFIG_VAD_SENSOR', if_true: vad_sensor_ss)
++#sensor_drv_ss.add_all(when: 'CONFIG_ACC', if_true: acc_ss)
++#sensor_drv_ss.add_all(when: 'CONFIG_HR', if_true: hr_ss)
++#sensor_drv_ss.add_all(when: 'CONFIG_ALS', if_true: als_ss)
++#sensor_drv_ss.add_all(when: 'CONFIG_BARO', if_true: baro_ss)
++#sensor_drv_ss.add_all(when: 'CONFIG_MSENSOR', if_true: msensor_ss)
++#sensor_drv_ss.add_all(when: 'CONFIG_PSENSOR', if_true: psensor_ss)
++#sensor_drv_ss.add_all(when: 'CONFIG_TEMP', if_true: temp_ss)
++#sensor_drv_ss.add_all(when: 'CONFIG_UV', if_true: uv_ss)
++#sensor_drv_ss.add_all(when: 'CONFIG_3IN1', if_true: _3in1_ss)
++#sensor_drv_ss.add_all(when: 'CONFIG_VAD_SENSOR', if_true: vad_sensor_ss)
++
++sensor_drv_ss.add_all(acc_ss, hr_ss, als_ss, baro_ss,
++                    msensor_ss, psensor_ss, temp_ss, uv_ss,
++                    _3in1_ss, vad_sensor_ss)
+ 
+ src_ss.add_all(sensor_drv_ss)
+diff --git a/sensor_drv/vadsensor/vad_sensor_list.c b/sensor_drv/vadsensor/vad_sensor_list.c
+index 8f30d72..99fe0ae 100644
+--- a/sensor_drv/vadsensor/vad_sensor_list.c
++++ b/sensor_drv/vadsensor/vad_sensor_list.c
+@@ -1,5 +1,7 @@
+ #include "vad_sensor_list.h"
++#ifdef USE_VAD_SENSOR
+ #include "vad_sensor.h"
++#endif
+ 
+ static SensorDevice *g_vad_sensor;
+ 
+diff --git a/sensorhub.c b/sensorhub.c
+index b16de42..e3e7e94 100644
+--- a/sensorhub.c
++++ b/sensorhub.c
+@@ -101,7 +101,7 @@ void set_sensortype_trigger_a_save(SensorType sensortype);
+ void save_dataset_buf_and_change_mode(DATA_TYPE dat_type, SensorType sensortype, uint32_t utc_time);
+ bool judge_save_buf_condition(DATA_TYPE dat_type, cd_operation_mode_t mode);
+ #endif
+-
++
+ #ifdef SENSOR_RAW_DATA_SAVE_ENABLE
+ typedef struct __attribute__((packed)) {
+     uint64_t utc_time;
+@@ -113,20 +113,20 @@ typedef struct __attribute__((packed)) {
+ } sensor_raw_data_t;
+ 
+ #define RAW_DATA_BUF_LEN_FOR_FILE_UPLOAD 20  // watermark 固定为20，所以每来一次中断取一批数据同时上报一次ap
+-
++
+ static uint32_t raw_data_index;
+-static uint32_t raw_data_buf_len;
++static uint32_t raw_data_buf_len;
+ static sensor_raw_data_t *raw_data_buf = NULL;
+ static raw_data_setting_t raw_data_setting;
+-static uint64_t last_accel_timestamp;
+-static uint64_t last_gyro_timestamp;
+-
++static uint64_t last_accel_timestamp;
++static uint64_t last_gyro_timestamp;
++
+ void reset_raw_data_buf(void);
+ void sensor_raw_data_save_buf(uint64_t utc_time, uint64_t timestamp, uint32_t type, float x, float y, float z);
+ void start_or_end_sensor_raw_data_save(uint32_t enable);
+ void set_sensorhub_raw_data_setting(raw_data_setting_t *setting);
+-raw_data_setting_t get_sensorhub_raw_data_setting(void);
+-#endif
++raw_data_setting_t get_sensorhub_raw_data_setting(void);
++#endif
+ 
+ void set_sensorhub_engineering_gyro_setting(uint32_t setting);
+ uint32_t get_sensorhub_engineering_gyro_setting(void);
+@@ -145,7 +145,7 @@ static int lastBackLightLevel = -1; // 让第一次采集的光感数据进行
+  * 就不再上报会造成背光亮度值一直没有变化还保持原来的室外或者室内的亮度值。
+  */
+ #define BACKLIGHT_LEVEL_UPDATE_PERIOD_THRESHOLD  5000
+-#ifdef ALGO_SUPPORT_ORIENTATION_FUNC
++
+ /* 存储gsensor 6d事件触发之后转换的角度值 */
+ static struct sensor_dat_point_t orientation_data;
+ 
+@@ -154,8 +154,7 @@ struct sensor_dat_point_t *get_orientation_data(void)
+ {
+     return &orientation_data;
+ }
+-#endif
+-#ifdef ALGO_SUPPORT_WAKEUP_FUNC
++
+ /* 存储gsensor wakeup触发之后的事件值 */
+ static struct sensor_dat_point_t wakeup_event;
+ 
+@@ -164,7 +163,7 @@ struct sensor_dat_point_t *get_wakeup_event(void)
+ {
+     return &wakeup_event;
+ }
+-#endif
++
+ 
+ #ifdef USE_SENSOR_DEBUG_RECORD
+ static uint32_t last_time_sensor_h_task;
+@@ -265,12 +264,10 @@ void sensor_item_exec_callback(Sensor_Item *item)
+     SENSOR_LL_READ(item->subscribe_cb_list, node) {
+         if (node->callback) {
+ #ifdef SENSOR_HUB_APP
+-#ifdef USE_CONFIG_24H_MONITOR
+             if (judge_sensor_type_is_24h(node->type)) {
+                 node->callback(r_buf, r_count, NULL);
+             }
+             else
+-#endif
+             {
+                 sensorhub_rpc_send_data(item->type, r_count, r_buf, data_size, (void *)node->callback);
+             }
+@@ -447,7 +444,7 @@ uint8_t get_need_sensor_tag_count(SensorType type)
+         case Mag:
+ #ifndef A_G_DATA_ALTERNATING_INPUT
+         case Gyro:                      /* A_G_DATA_ALTERNATING_INPUT= 0 不是默认的，gyro打开是独立的打开，acc可以不打开，count=1 */
+-        case AsrGyroRawData:
++        case AsrGyroRawData:
+ #endif
+         case _3in1:
+         case AsrStepStatistics:
+@@ -481,11 +478,9 @@ uint8_t get_need_sensor_tag_count(SensorType type)
+ #endif
+         case AsrOrientation:
+         case AsrOrientation_Soft:
+-        case AsrAccelRawData:
++        case AsrAccelRawData:
+         case AsrEllipRow:
+-#ifdef USE_VAD_SENSOR
+         case AsrVadRaw:
+-#endif
+             count = 1;
+ 
+             break;
+@@ -505,13 +500,13 @@ uint8_t get_need_sensor_tag_count(SensorType type)
+         case AsrPpgHrv:
+         case AsrBgPpgHrv:
+         case AsrPpgCombine:
+-        case AsrSwimmingAnalysis:
++        case AsrSwimmingAnalysis:
+ #ifdef SENSOR_HUB_APP
+         case AsrFallDetect:            /* 跌倒检测gcc和gyro都要开 */
+ #endif
+ #ifdef A_G_DATA_ALTERNATING_INPUT
+         case Gyro:                     /* 我们默认要A_G_DATA_ALTERNATING_INPUT= 1，如果要gyro打开，gcc也一定得打开， 输出buf，存放是一个acc_xyz后面跟一个gyro                      _xyz， count=2 */
+-        case AsrGyroRawData:
++        case AsrGyroRawData:
+ #endif
+             count = 2;
+             break;
+@@ -575,7 +570,7 @@ void sensor_type_convert_to_sensor_tag(SensorType type, SensorTag *tag)
+         case AsrStepCount_soft:         //软件计步,运动模式写文件频繁
+         case AsrOrientation_Soft:
+         case AsrHandwashing:
+-        case AsrAccelRawData:
++        case AsrAccelRawData:
+         case AsrEllipRow:
+             //case CompressedAccel:
+             *tag = TAG_ACCEL;           /* count = 1 */
+@@ -583,7 +578,7 @@ void sensor_type_convert_to_sensor_tag(SensorType type, SensorTag *tag)
+ 
+ #ifndef A_G_DATA_ALTERNATING_INPUT
+         case Gyro:                      /* A_G_DATA_ALTERNATING_INPUT= 0 不是默认的，gyro打开是独立的打开，acc可以不打开，count=1 */
+-        case AsrGyroRawData:
++        case AsrGyroRawData:
+             *tag = TAG_GYRO;
+             break;
+ #endif
+@@ -591,11 +586,11 @@ void sensor_type_convert_to_sensor_tag(SensorType type, SensorTag *tag)
+ 
+ 
+         case AsrFallDetect:
+-        case AsrSwimmingAnalysis:
+-#ifdef A_G_DATA_ALTERNATING_INPUT
+-        case Gyro:                      /* 我们默认要A_G_DATA_ALTERNATING_INPUT= 1，如果要gyro打开，gcc也一定得打开， 输出buf，存放是一个acc_xyz后面跟一个gyro                      _xyz， count=2 */
+-        case AsrGyroRawData:
+-#endif
++        case AsrSwimmingAnalysis:
++#ifdef A_G_DATA_ALTERNATING_INPUT
++        case Gyro:                      /* 我们默认要A_G_DATA_ALTERNATING_INPUT= 1，如果要gyro打开，gcc也一定得打开， 输出buf，存放是一个acc_xyz后面跟一个gyro                      _xyz， count=2 */
++        case AsrGyroRawData:
++#endif
+             *tag = TAG_ACCEL;
+ #ifdef SENSOR_HUB_APP
+             *(tag + 1) = TAG_GYRO;
+@@ -738,11 +733,9 @@ void sensor_type_convert_to_sensor_tag(SensorType type, SensorTag *tag)
+         case AsrOrientation:
+             *tag = TAG_ORIENTATION;
+             break;
+-#ifdef USE_VAD_SENSOR
+         case AsrVadRaw:
+             *tag = TAG_VAD;
+             break;
+-#endif
+         case Invalid_:
+         case Asr24hMonitor:
+             break;
+@@ -768,12 +761,10 @@ int sensorhub_interface_open_sensor(SensorItemInfo item_info)
+     uint8_t i = 0;
+     uint8_t j = 0;
+ 
+-#ifdef ALGO_SUPPORT_SOUND_RECOGNITION_FUNC
+     if(item_info.type == AsrSoundRecog) {
+         /* 避免malloc(0)的情况 */
+         goto success;
+     }
+-#endif
+ 
+     count = get_need_sensor_tag_count(item_info.type);
+     if (count == 0) {
+@@ -844,12 +835,10 @@ int sensorhub_interface_close_sensor(SensorItemInfo item_info)
+     uint8_t count = 0;
+     uint8_t i = 0;
+ 
+-#ifdef ALGO_SUPPORT_SOUND_RECOGNITION_FUNC
+     if(item_info.type == AsrSoundRecog) {
+         /* 避免malloc(0)的情况 */
+         goto success;
+     }
+-#endif
+ 
+     count = get_need_sensor_tag_count(item_info.type);
+     if (count == 0) {
+@@ -1116,30 +1105,29 @@ static int sensor_data_input_algo_interface(SensorDevice *dev)
+ 
+ #ifdef SENSOR_RAW_DATA_SAVE_ENABLE
+             raw_data_setting_t setting = get_sensorhub_raw_data_setting();
+-            /* 25/50/100hz对应的时间隔为33/13/3ms */
+-            uint64_t raw_data_interval_ns = (1000 / setting.raw_data_rate - 7) * 1000000;
+-
++            /* 25/50/100hz对应的时间隔为33/13/3ms */
++            uint64_t raw_data_interval_ns = (1000 / setting.raw_data_rate - 7) * 1000000;
++
+             if (setting.enable) {
+-                if (setting.raw_data_type == RAW_DATA_TYPE_ACCEL) {
+-                    if (sensordataf.type == SENSOR_TYPE_ACCELEROMETER && sensordataf.timestamp - last_accel_timestamp > raw_data_interval_ns) {
+-                       sensor_raw_data_save_buf((uint64_t)pmic_rtc_get_utc_sec(), sensordataf.timestamp, sensordataf.type, sensordataf.x, sensordataf.y, sensordataf.z);
+-                       last_accel_timestamp = sensordataf.timestamp;
+-                    }
+-                } else if (setting.raw_data_type == RAW_DATA_TYPE_ACCEL_GYRO) {
+-                    if ((sensordataf.type == SENSOR_TYPE_GYROSCOPE && sensordataf.timestamp - last_gyro_timestamp > raw_data_interval_ns)
+-                     || (sensordataf.type == SENSOR_TYPE_ACCELEROMETER && sensordataf.timestamp == last_gyro_timestamp)) {
+-                        sensor_raw_data_save_buf((uint64_t)pmic_rtc_get_utc_sec(), sensordataf.timestamp, sensordataf.type, sensordataf.x, sensordataf.y, sensordataf.z);
+-                        if (sensordataf.type == SENSOR_TYPE_GYROSCOPE) {
+-                           last_gyro_timestamp = sensordataf.timestamp;
+-                        }
+-                    }
+-                }
+-            }
++                if (setting.raw_data_type == RAW_DATA_TYPE_ACCEL) {
++                    if (sensordataf.type == SENSOR_TYPE_ACCELEROMETER && sensordataf.timestamp - last_accel_timestamp > raw_data_interval_ns) {
++                       sensor_raw_data_save_buf((uint64_t)pmic_rtc_get_utc_sec(), sensordataf.timestamp, sensordataf.type, sensordataf.x, sensordataf.y, sensordataf.z);
++                       last_accel_timestamp = sensordataf.timestamp;
++                    }
++                } else if (setting.raw_data_type == RAW_DATA_TYPE_ACCEL_GYRO) {
++                    if ((sensordataf.type == SENSOR_TYPE_GYROSCOPE && sensordataf.timestamp - last_gyro_timestamp > raw_data_interval_ns)
++                     || (sensordataf.type == SENSOR_TYPE_ACCELEROMETER && sensordataf.timestamp == last_gyro_timestamp)) {
++                        sensor_raw_data_save_buf((uint64_t)pmic_rtc_get_utc_sec(), sensordataf.timestamp, sensordataf.type, sensordataf.x, sensordataf.y, sensordataf.z);
++                        if (sensordataf.type == SENSOR_TYPE_GYROSCOPE) {
++                           last_gyro_timestamp = sensordataf.timestamp;
++                        }
++                    }
++                }
++            }
+ #endif
+ 
+ #endif
+         }
+-#ifdef ALGO_SUPPORT_STEP_FUNC
+         else if (dev->tag == TAG_GYRO) {
+             sensordataf.type = (sensor_type_t)(points->axis);
+             sensordataf.timestamp = points->timestamp;
+@@ -1153,8 +1141,6 @@ static int sensor_data_input_algo_interface(SensorDevice *dev)
+             temp_step_data.timestamp = points->timestamp;
+             temp_step_data.idata = points->idata;
+         }
+-#endif
+-#ifdef ALGO_SUPPORT_COMPASS_FUNC
+         else if (dev->tag == TAG_MAG) {
+             compass_raw_data.axis = points->axis;
+             compass_raw_data.timestamp = points->timestamp;
+@@ -1162,7 +1148,6 @@ static int sensor_data_input_algo_interface(SensorDevice *dev)
+             compass_raw_data.y = points->y;
+             compass_raw_data.z = points->z;
+         }
+-#endif
+         /* 由于在for循环下执行points每次只能获取一组数据，无论sensor选择fifo模式或者polling模式，sensorhub_exec_callback_to_app函数的param3的值都默认传1 */
+         else if (dev->tag == TAG_ALS) {
+             item = get_sensor_item(Light);
+@@ -1224,22 +1209,16 @@ static int sensor_data_input_algo_interface(SensorDevice *dev)
+ 
+         else if (dev->tag == TAG_ORIENTATION) {
+             /* 获取硬件orientation的事件值赋值给变量,算法的api process获取到这个变量 */
+-#ifdef ALGO_SUPPORT_ORIENTATION_FUNC
+             orientation_data.idata = points->idata;
+-#endif
+         }
+         else if (dev->tag == TAG_WAKEUP) {
+-#ifdef ALGO_SUPPORT_WAKEUP_FUNC
+             wakeup_event.idata = points->idata;
+             points->idata = 0; /* 由于wakeup是单次触发事件不会自动清零，这里要将dev->buf 中存放的数据清零 */
+-#endif
+         }
+-#ifdef USE_VAD_SENSOR
+         else if (dev->tag == TAG_VAD) {
+             item = get_sensor_item(AsrVadRaw);
+             sensorhub_exec_callback_to_app(item, points, 1);
+         }
+-#endif
+         for (k = 0; k < j; k++) {
+             if (Accel == cur_type_arr[k]) {
+                 item = get_sensor_item(Accel);
+@@ -1287,7 +1266,7 @@ static int sensor_heartrate_data_input_algo_interface(SensorDevice *dev)
+     return IOT_ERR_SUCCESS;
+ }
+ 
+-#ifdef ALGO_SUPPORT_STEP_FUNC
++// #ifdef ALGO_SUPPORT_STEP_FUNC
+ static void *common_step_sync_timer = NULL;/*Used to monitor whether the gsensor interrupt arrives normally */
+ 
+ /* 关闭common step sync定时器 */
+@@ -1351,7 +1330,7 @@ static void common_step_sync_timer_create(uint32_t aligned_time)
+         sensor_start_timer(common_step_sync_timer, (void *)common_step_sync_timer_callback, NULL, aligned_time, 0);
+     }
+ }
+-#endif
++// #endif
+ 
+ static void shub_exec_sound_recognition(rpc_shub_audio_info_t *info)
+ {
+@@ -1437,7 +1416,6 @@ void sensorhub_handle_sensordevice_data(SensorTag tag, SensorDevice *dev)
+ void sensorhub_handle_event_type(uint32_t local_event, uint32_t value)
+ {
+     switch (local_event) {
+-#ifdef ALGO_SUPPORT_STEP_FUNC
+         case EVENT_SENSORHUB_STEP_UPDATE:
+             /* 抬腕亮屏立马更新计步到上次，用异步消息机制解决多线程访问sensorhub task专有的资源，没有竞争，都sensorhub来处理 */
+             common_algo_step_send_to_app_at_once();
+@@ -1451,13 +1429,11 @@ void sensorhub_handle_event_type(uint32_t local_event, uint32_t value)
+         case EVENT_SENSORHUB_SYNC_STEP:
+             common_sync_step_to_algo(value);
+             break;
+-#endif
+ #ifdef SENSOR_HUB_APP
+         case EVENT_SENSORHUB_TIMER_AWAKE_AP:
+             shub_awake_ap();
+             break;
+ #endif
+-#ifdef USE_CONFIG_24H_MONITOR
+         case EVENT_SENSORHUB_SYNC_ONEDAY_SENSOR_DATA_TO_AP:
+             wt_send_all_oneday_sensor_data();
+             break;
+@@ -1465,12 +1441,9 @@ void sensorhub_handle_event_type(uint32_t local_event, uint32_t value)
+             wt_send_all_oneday_sensor_data();
+             wt_report_buffer_data();
+             break;
+-#endif
+-#ifdef CONFIG_ALG_SLEEP_INTEGRATION
+         case EVENT_SENSORHUB_SYNC_SLEEP_DISPLAY_PAGE_TO_AP:
+             check_sleep_data_update();
+             break;
+-#endif
+         case EVENT_SENSORHUB_RECEIVE_SOUND_DATA:
+             rpc_shub_audio_info_t *audio_info = (rpc_shub_audio_info_t *)value;
+             shub_exec_sound_recognition(audio_info);
+@@ -1491,10 +1464,10 @@ void sensorhub_handle_event_type(uint32_t local_event, uint32_t value)
+             sensor_algo_clean_up_func(value);
+             break;
+ #ifdef SENSOR_RAW_DATA_SAVE_ENABLE
+-        case EVENT_SENSORHUB_AG_RAW_DATA_OP:
+-            start_or_end_sensor_raw_data_save(value);
+-            break;
+-#endif
++        case EVENT_SENSORHUB_AG_RAW_DATA_OP:
++            start_or_end_sensor_raw_data_save(value);
++            break;
++#endif
+         default:
+             break;
+     }
+@@ -1773,7 +1746,7 @@ uint8_t sensor_get_auto_detect_enable(void)
+ {
+     return auto_detect_enable ? JUDGE_ACTIVITY_CNN : FORBIDDEN_ACTIVITY_CNN;
+ }
+-
++
+ /**
+  * auto detect是ticmotion自动运动识别开关
+  * 由于亮屏状态下点击开关acitivity recognizer enable必然打断睡眠，因此开关状态改变时可以重新初始化AsrActiRecog
+@@ -1805,8 +1778,8 @@ void sensor_set_auto_pause_enable_for_bike(uint8_t enable)
+ uint8_t sensor_get_auto_pause_enable_for_bike(void)
+ {
+     return auto_pause_enable_for_bike;
+-}
+-
++}
++
+ static uint32_t swimming_poolLen_meter = 25; //unit: meter
+ void sensor_set_swimming_poolLen(uint32_t poolLen)
+ {
+@@ -1816,7 +1789,7 @@ void sensor_set_swimming_poolLen(uint32_t poolLen)
+ uint32_t sensor_get_swimming_poolLen(void)
+ {
+     return swimming_poolLen_meter;
+-}
++}
+ 
+ #ifdef SAVE_DATASET
+ //生成随机数序列
+@@ -2061,7 +2034,7 @@ uint32_t get_sensorhub_sleep_input_data_flag(void)
+     return sleep_input_data_flag;
+ }
+ #endif
+-
++
+ #ifdef SENSOR_RAW_DATA_SAVE_ENABLE
+ void reset_raw_data_buf(void)
+ {
+@@ -2079,7 +2052,7 @@ void sensor_raw_data_save_buf(uint64_t utc_time, uint64_t timestamp, uint32_t ty
+         return;
+ 
+     if (raw_data_index < raw_data_buf_len) {
+-        //printf("[AG] %llu %llu %lu %f %f %f\n", utc_time, timestamp, type, x, y, z);
++        //printf("[AG] %llu %llu %lu %f %f %f\n", utc_time, timestamp, type, x, y, z);
+         // 传感器类型需要对应安卓标准协议规定的类型
+         if (type == SENSOR_TYPE_ACCELEROMETER) {
+              type = 1;
+@@ -2094,76 +2067,76 @@ void sensor_raw_data_save_buf(uint64_t utc_time, uint64_t timestamp, uint32_t ty
+         if (raw_data_index == raw_data_buf_len) {
+             sensorhub_rpc_send_ag_raw_data(raw_data_buf_len * sizeof(sensor_raw_data_t), (char *)raw_data_buf);
+             reset_raw_data_buf();
+-        }
++        }
+     }
+ }
+ 
+ void start_or_end_sensor_raw_data_save(uint32_t dummy_setting)
+ {
+-    raw_data_setting_t *setting = (raw_data_setting_t *)(uintptr_t)dummy_setting;
+-    if (setting == NULL)
+-        return;
+-
++    raw_data_setting_t *setting = (raw_data_setting_t *)(uintptr_t)dummy_setting;
++    if (setting == NULL)
++        return;
++
+     printf("%s[%d] [%lu %u %u %u] -> [%lu %u %u %u]\n", __func__, __LINE__,
+-                                               raw_data_setting.enable,
+-                                               raw_data_setting.raw_data_type,
+-                                               raw_data_setting.raw_data_rate,
+-                                               raw_data_setting.data_path,
+-                                               setting->enable,
+-                                               setting->raw_data_type,
+-                                               setting->raw_data_rate,
+-                                               setting->data_path);
+-
+-    if (setting->enable) {
++                                               raw_data_setting.enable,
++                                               raw_data_setting.raw_data_type,
++                                               raw_data_setting.raw_data_rate,
++                                               raw_data_setting.data_path,
++                                               setting->enable,
++                                               setting->raw_data_type,
++                                               setting->raw_data_rate,
++                                               setting->data_path);
++
++    if (setting->enable) {
+         if (!raw_data_buf) {
+-            /**
+-             * 如果当前buf为NULL，并且enable为1，说明此时处于未分配内存的状态
+-             * 需要根据最新设置决策出buf len并malloc空间用于后续暂存数据
+-             */
+-            if (setting->data_path == DATA_PATH_BLE_DIRECT) {
+-                /**
+-                 * 由于fifo_wm设置为1
+-                 * 3axis数据每次中断来1组数据就上报ap, 6axis数据每次中断来2组数据就上报ap
+-                 */
+-                if (setting->raw_data_type) {
+-                    raw_data_buf_len = 2;
+-                } else {
+-                    raw_data_buf_len = 1;
+-                }
+-            } else {
+-                /* 存文件后台上传的场景允许一定的延迟上报，降低唤醒ap的频率 */
+-                raw_data_buf_len = RAW_DATA_BUF_LEN_FOR_FILE_UPLOAD;
+-            }
+-            printf("%s[%d] raw_data_buf_len %u \n", __func__, __LINE__, raw_data_buf_len);
++            /**
++             * 如果当前buf为NULL，并且enable为1，说明此时处于未分配内存的状态
++             * 需要根据最新设置决策出buf len并malloc空间用于后续暂存数据
++             */
++            if (setting->data_path == DATA_PATH_BLE_DIRECT) {
++                /**
++                 * 由于fifo_wm设置为1
++                 * 3axis数据每次中断来1组数据就上报ap, 6axis数据每次中断来2组数据就上报ap
++                 */
++                if (setting->raw_data_type) {
++                    raw_data_buf_len = 2;
++                } else {
++                    raw_data_buf_len = 1;
++                }
++            } else {
++                /* 存文件后台上传的场景允许一定的延迟上报，降低唤醒ap的频率 */
++                raw_data_buf_len = RAW_DATA_BUF_LEN_FOR_FILE_UPLOAD;
++            }
++            printf("%s[%d] raw_data_buf_len %u \n", __func__, __LINE__, raw_data_buf_len);
+             raw_data_buf = (sensor_raw_data_t *)malloc(raw_data_buf_len * sizeof(sensor_raw_data_t));
+             reset_raw_data_buf();
+-        }
+-        memcpy(&raw_data_setting, setting, sizeof(raw_data_setting_t));
+-    }
+-    else {
++        }
++        memcpy(&raw_data_setting, setting, sizeof(raw_data_setting_t));
++    }
++    else {
+         if (raw_data_buf) {
+-            /* 如果当前buf不为NULL，需要释放buf空间，结束ag raw采集 */
++            /* 如果当前buf不为NULL，需要释放buf空间，结束ag raw采集 */
+             reset_raw_data_buf();
+             free(raw_data_buf);
+             raw_data_buf = NULL;
+-            raw_data_index = 0;
+-        }
+-        raw_data_setting.enable = setting->enable;
+-    }
+-
+-    free(setting);
+-    setting = NULL;
++            raw_data_index = 0;
++        }
++        raw_data_setting.enable = setting->enable;
++    }
++
++    free(setting);
++    setting = NULL;
+ }
+ 
+ void set_sensorhub_raw_data_setting(raw_data_setting_t *setting)
+ {
+     if (setting->enable == raw_data_setting.enable)
+         return;
+-
++
+     raw_data_setting_t *dummy_setting = (raw_data_setting_t *)malloc(sizeof(raw_data_setting_t));
+-    memcpy(dummy_setting, setting, sizeof(raw_data_setting_t));
++    memcpy(dummy_setting, setting, sizeof(raw_data_setting_t));
+     /* malloc/free/save都发消息让sensorhub task去做 */
+-    send_event_to_sensorhub(EVENT_SENSORHUB_AG_RAW_DATA_OP, (uint32_t)(uintptr_t)dummy_setting);
++    send_event_to_sensorhub(EVENT_SENSORHUB_AG_RAW_DATA_OP, (uint32_t)(uintptr_t)dummy_setting);
+ }
+ 
+ raw_data_setting_t get_sensorhub_raw_data_setting(void)
+diff --git a/watchhal/blood_glucose/blood_glucose.c b/watchhal/blood_glucose/blood_glucose.c
+index 2b36bdb..dad4e96 100644
+--- a/watchhal/blood_glucose/blood_glucose.c
++++ b/watchhal/blood_glucose/blood_glucose.c
+@@ -14,7 +14,7 @@ static bg_modeling_info_t g_bg_modeling_info = {0};
+ #define MEASURE_REPEATS_TIME    3
+ static int repeat_times = 0;
+ 
+-void reset_repeat_time(void)
++void reset_blood_glucose_repeat_time(void)
+ {
+     repeat_times = 0;
+     bg_val = 0.0f;
+@@ -442,6 +442,7 @@ const ASR24HSensorOps g_blood_glucose_24h_ops = {
+     .get_oneday_data     = get_bg_oneday_data,
+     .get_oneday_data_size= get_bg_oneday_data_size,
+     .reset_oneday_data   = reset_blood_glucose_today_data,
++    .update_value        = wt_update_blood_glucose_val,
+     .get_change_flag     = get_bg_change_flag,
+     .set_change_flag     = set_bg_change_flag,
+ };
+diff --git a/watchhal/blood_glucose/blood_glucose.h b/watchhal/blood_glucose/blood_glucose.h
+index 618103d..e96e76d 100644
+--- a/watchhal/blood_glucose/blood_glucose.h
++++ b/watchhal/blood_glucose/blood_glucose.h
+@@ -7,7 +7,6 @@
+ #include "sensorhub_task.h"
+ #include "sensorhub_24h_task.h"
+ 
+-#if USE_LV_WATCH_BLOOD_GLUCOSE
+ 
+ typedef void (*blood_glucose_update_ui_cb_t)(float bg_val);
+ 
+@@ -45,18 +44,23 @@ extern uint8_t bg_today_value_init_flag;
+ extern const ASR24HSensorOps g_blood_glucose_24h_ops;
+ 
+ 
+-void reset_repeat_time(void);
+-
+ void *get_bg_oneday_data(void);
+ uint32_t get_bg_oneday_data_size(void);
+ void reset_blood_glucose_today_data(void);
+ bg_modeling_info_t *get_bg_modeling_info(void);
+-void set_bg_modeling_info(bg_modeling_info_t *info);
+ void reset_bg_modeling_info(void);
+ void falcon_save_24h_blood_glucose_data(SensorType sensor_type, struct sensor_dat_point_t *points, size_t count);
+ void reset_blood_glucose_val_callback_times_and_value(void);
+ void bg_today_value_init(void);
+ void wt_update_blood_glucose_val(SensorType sensor_type, struct sensor_dat_point_t *points, size_t count);
++
++// Not only blood glucose module internal calls
++#if defined(__WATCHHAL_BUILD__) || (defined(USE_BG_ALGO) && defined(USE_CONFIG_24H_MONITOR) && (USE_LV_WATCH_BLOOD_GLUCOSE))
++void reset_blood_glucose_repeat_time(void);
++void set_bg_modeling_info(bg_modeling_info_t *info);
++#else
++static inline void reset_blood_glucose_repeat_time(void) {}
++static inline void set_bg_modeling_info(bg_modeling_info_t *info) { (void)info; }
+ #endif
+ 
+ #endif
+diff --git a/watchhal/blood_pressure/blood_pressure.c b/watchhal/blood_pressure/blood_pressure.c
+index 01e2f98..ad29f2b 100644
+--- a/watchhal/blood_pressure/blood_pressure.c
++++ b/watchhal/blood_pressure/blood_pressure.c
+@@ -444,6 +444,7 @@ const ASR24HSensorOps g_blood_pressure_24h_ops = {
+     .get_oneday_data     = get_bp_oneday_data,
+     .get_oneday_data_size= get_bp_oneday_data_size,
+     .reset_oneday_data   = reset_blood_pressure_today_data,
++    .update_value        = wt_update_blood_pressure_val,
+     .get_change_flag     = get_bp_change_flag,
+     .set_change_flag     = set_bp_change_flag,
+ };
+diff --git a/watchhal/blood_pressure/blood_pressure.h b/watchhal/blood_pressure/blood_pressure.h
+index 07f42f4..660570e 100644
+--- a/watchhal/blood_pressure/blood_pressure.h
++++ b/watchhal/blood_pressure/blood_pressure.h
+@@ -1,4 +1,3 @@
+-
+ #ifndef __HAL_BLOOD_PRESSURE_H__
+ #define __HAL_BLOOD_PRESSURE_H__
+ 
+@@ -8,7 +7,6 @@
+ #include "sensorhub_task.h"
+ #include "sensorhub_24h_task.h"
+ 
+-#if USE_LV_WATCH_BLOOD_PRESSURE
+ 
+ typedef void (*blood_pressure_update_ui_cb_t)(uint16_t sbp_val, uint16_t dbp_val);
+ 
+@@ -67,5 +65,3 @@ void wt_update_blood_pressure_val(SensorType sensor_type,
+                                   size_t count);
+ 
+ #endif
+-
+-#endif
+diff --git a/watchhal/heart/heart.c b/watchhal/heart/heart.c
+index bdc047c..a111f54 100644
+--- a/watchhal/heart/heart.c
++++ b/watchhal/heart/heart.c
+@@ -1,5 +1,5 @@
+ #include "heart.h"
+-#include "hr_sensor_list.h"
++#include "hr_sensor/hr_sensor_list.h"
+ 
+ 
+ oneday_hr_data_t oneday_hr_data;
+@@ -243,6 +243,7 @@ const ASR24HSensorOps g_heartrate_24h_ops = {
+     .get_oneday_data     = get_hr_oneday_data,
+     .get_oneday_data_size= get_hr_oneday_data_size,
+     .reset_oneday_data   = NULL,//reset_heart_rate_today_data,
++    .update_value        = NULL,
+     .get_change_flag     = get_hr_change_flag,
+     .set_change_flag     = set_hr_change_flag,
+ };
+diff --git a/watchhal/hrv_24h/hrv_24h.c b/watchhal/hrv_24h/hrv_24h.c
+index 542c8cc..b23356a 100644
+--- a/watchhal/hrv_24h/hrv_24h.c
++++ b/watchhal/hrv_24h/hrv_24h.c
+@@ -222,6 +222,7 @@ const ASR24HSensorOps g_hrv_24h_ops = {
+     .get_oneday_data     = get_hrv_oneday_data,
+     .get_oneday_data_size= get_hrv_oneday_data_size,
+     .reset_oneday_data   = NULL,//reset_hrv_today_data,
++    .update_value        = NULL,
+     .get_change_flag     = get_hrv_change_flag,
+     .set_change_flag     = set_hrv_change_flag,
+ };
+diff --git a/watchhal/meson.build b/watchhal/meson.build
+index da36b4d..dd10caf 100644
+--- a/watchhal/meson.build
++++ b/watchhal/meson.build
+@@ -3,7 +3,8 @@ watchhal_ss = ss.source_set()
+ #watchhal_ss.add(files())
+ 
+ watchhal_ss_inc = [include_directories(
+-  '.'
++  '.',
++  '../sensor_drv'
+ )]
+ 
+ blood_glucose_ss = ss.source_set()
+@@ -33,27 +34,25 @@ subdir('sensorhub_24h')
+ #watchhal_ss.add_all(when: 'CONFIG_RRI_ALGO',  if_true: rri_24h_ss)
+ #watchhal_ss.add_all(sensorhub_24h_ss)
+ 
+-watchhal_ss.add_all(heart_ss)
+-watchhal_ss.add_all(oxygen_ss)
+-watchhal_ss.add_all(blood_pressure_ss)
+-watchhal_ss.add_all(blood_glucose_ss)
+-watchhal_ss.add_all(hrv_24h_ss)
+-watchhal_ss.add_all(rr_ss)
+-watchhal_ss.add_all(rri_24h_ss)
+-watchhal_ss.add_all(sensorhub_24h_ss)
+-
+-#watchhal_lib = static_library('watchhal',
+-#  watchhal_ss.all_sources(),
+-#  include_directories: watchhal_ss_inc,
+-#  dependencies: [config_dep, sasos_dep, component_dep, hrv_service_dep]
+-#)
+-#
+-#watchhal_dep = declare_dependency(
+-#  link_with: watchhal_lib,
+-#  include_directories: watchhal_ss_inc,
+-#  dependencies: []
+-#)
+-
+-#combined_dependencies += watchhal_dep
+-src_ss.add_all(when: 'CONFIG_24H_MONITOR', if_true: watchhal_ss)
++watchhal_ss.add_all(heart_ss, oxygen_ss, blood_pressure_ss, blood_glucose_ss,
++                  hrv_24h_ss, rr_ss, rri_24h_ss, sensorhub_24h_ss)
++
++watchhal_lib = static_library('watchhal',
++  watchhal_ss.all_sources(),
++  c_args: ['-D__WATCHHAL_BUILD__'],
++  include_directories: watchhal_ss_inc,
++  dependencies: [config_dep, sasos_dep, component_dep, hrv_service_dep]
++)
++
++watchhal_dep = declare_dependency(
++  link_with: watchhal_lib,
++  include_directories: watchhal_ss_inc,
++  dependencies: []
++)
++
++if config_data.get('CONFIG_24H_MONITOR', 0) == 1
++combined_dependencies += watchhal_dep
++#src_ss.add_all(when: 'CONFIG_24H_MONITOR', if_true: watchhal_ss)
++endif
++
+ all_inc += watchhal_ss_inc
+diff --git a/watchhal/oxygen/oxygen.c b/watchhal/oxygen/oxygen.c
+index 06d02dc..a93e6d1 100644
+--- a/watchhal/oxygen/oxygen.c
++++ b/watchhal/oxygen/oxygen.c
+@@ -1,7 +1,7 @@
+ #include "heart.h"
+ #include "oxygen.h"
+ #include "oxygen_common.h"
+-#include "hr_sensor_list.h"
++#include "hr_sensor/hr_sensor_list.h"
+ 
+ 
+ oneday_spo2_data_t oneday_spo2_data;
+@@ -445,6 +445,7 @@ const ASR24HSensorOps g_oxygen_24h_ops = {
+     .get_oneday_data     = get_spo2_oneday_data,
+     .get_oneday_data_size= get_spo2_oneday_data_size,
+     .reset_oneday_data   = reset_oxygen_today_data,
++    .update_value        = wt_update_oxygen_val,
+     .get_change_flag     = get_spo2_change_flag,
+     .set_change_flag     = set_spo2_change_flag,
+ };
+diff --git a/watchhal/rr/rr.c b/watchhal/rr/rr.c
+index 7632a50..481b14d 100644
+--- a/watchhal/rr/rr.c
++++ b/watchhal/rr/rr.c
+@@ -1,7 +1,7 @@
+ #include "heart.h"
+ #include "rr.h"
+ #include "rr_common.h"
+-#include "hr_sensor_list.h"
++#include "hr_sensor/hr_sensor_list.h"
+ 
+ 
+ oneday_rr_data_t oneday_rr_data;
+@@ -228,6 +228,7 @@ const ASR24HSensorOps g_rr_24h_ops = {
+     .get_oneday_data     = get_rr_oneday_data,
+     .get_oneday_data_size= get_rr_oneday_data_size,
+     .reset_oneday_data   = NULL,//reset_rr_today_data,
++    .update_value        = NULL,
+     .get_change_flag     = get_rr_change_flag,
+     .set_change_flag     = set_rr_change_flag,
+ };
+diff --git a/watchhal/sensorhub_24h/sensorhub_24h_task.h b/watchhal/sensorhub_24h/sensorhub_24h_task.h
+index bcee27a..b760eb2 100644
+--- a/watchhal/sensorhub_24h/sensorhub_24h_task.h
++++ b/watchhal/sensorhub_24h/sensorhub_24h_task.h
+@@ -3,10 +3,10 @@
+ 
+ #include "falcon_config.h"
+ #include "sensorhub_24h_api.h"
+-#include "sensorhub_private.h"
++// #include "sensorhub_private.h"
+ #include "sensorhub_interface.h"
+-#include "sensor.h"
+-#include "sensor_heartrate_api.h"
++// #include "sensor.h"
++#include "libsensoralg/sensor_heartrate_api.h"
+ #include "sensorhub_rpc.h"
+ 
+ 
+@@ -33,7 +33,6 @@ typedef enum  {
+     FALCON_SENSORHUB_SLEEP_RRI,
+ } FalconSensorhub24TaskCmd;
+ 
+-sensor_24h_t get_work_flag_queue(void);
+ // void set_pressure_open_status(bool status);
+ // bool get_pressure_open_status(void);
+ // void set_pressure_callback_times(uint8_t times);
+@@ -73,9 +72,24 @@ void set_heart_rate_sample_mode(sample_mode_t sample_mode);
+ sample_mode_t get_heart_rate_sample_mode(void);
+ void sensorhub_24h_release_timeout_cb(sensor_24h_t type_24h);
+ 
++// Not only watchhal module internal calls
++#if defined(__WATCHHAL_BUILD__) || defined(USE_CONFIG_24H_MONITOR)
++sensor_24h_t get_work_flag_queue(void);
+ void set_ppg_measure_highest(uint8_t highest);
+ void set_24h_monitor_attribute(sensor_24h_t type, shub_24h_monitor_attribute_event_t event, uint32_t value);
+ void lasting_24h_timer_handle_sleep_rri_event(uint32_t value);
+ int hr_sensor_24h_handle(bool on, SensorType type, int period, rpc_shub_reply_data_t *p, rpc_reply_t *reply);
++#else
++static inline sensor_24h_t get_work_flag_queue(void) { return 0; }
++static inline void set_ppg_measure_highest(uint8_t highest) { (void)highest; }
++static inline void set_24h_monitor_attribute(sensor_24h_t type, shub_24h_monitor_attribute_event_t event, uint32_t value) {
++    (void)type; (void)event; (void)value;
++}
++static inline void lasting_24h_timer_handle_sleep_rri_event(uint32_t value) { (void)value; }
++static inline int hr_sensor_24h_handle(bool on, SensorType type, int period, rpc_shub_reply_data_t *p, rpc_reply_t *reply) {
++    (void)on; (void)type; (void)period; (void)p; (void)reply;
++    return 0;
++}
++#endif
+ 
+ #endif
+diff --git a/watchhal/sensorhub_24h/sensorhub_pressure.c b/watchhal/sensorhub_24h/sensorhub_pressure.c
+index 1adc1fa..4f06998 100644
+--- a/watchhal/sensorhub_24h/sensorhub_pressure.c
++++ b/watchhal/sensorhub_24h/sensorhub_pressure.c
+@@ -105,6 +105,19 @@ void falcon_save_pressure_data(unsigned stress, bool in_24h)
+     return;
+ }
+ 
++void wt_update_pressure_val(SensorType sensor_type, struct sensor_dat_point_t *points, size_t count)
++{
++    (void)sensor_type;
++    (void)count;
++
++    if (!points) {
++        printf("%s return for invalid data point.\n", __func__);
++        return;
++    }
++
++    falcon_save_pressure_data((unsigned)points->x, false);
++}
++
+ #define PRESSURE_DEFAULT_PERIOD_MS              (20 * 60 * 1000)      // 20min
+ #define PRESSURE_DEFAULT_TIMEOUT_MS             (2 * 60 * 1000)       // 2min
+ 
+@@ -271,6 +284,7 @@ const ASR24HSensorOps g_pressure_24h_ops = {
+     .get_oneday_data     = get_stress_oneday_data,
+     .get_oneday_data_size= get_stress_oneday_data_size,
+     .reset_oneday_data   = reset_pressure_oneday_data,
++    .update_value        = wt_update_pressure_val,
+     .get_change_flag     = get_pressure_change_flag,
+     .set_change_flag     = set_pressure_change_flag,
+ };
+diff --git a/watchhal/sensorhub_24h/sensorhub_pressure.h b/watchhal/sensorhub_24h/sensorhub_pressure.h
+index 94395cb..83dc85e 100644
+--- a/watchhal/sensorhub_24h/sensorhub_pressure.h
++++ b/watchhal/sensorhub_24h/sensorhub_pressure.h
+@@ -41,7 +41,7 @@ uint32_t get_stress_oneday_data_size(void);
+ void reset_pressure_oneday_data(void);
+ void falcon_save_pressure_data(unsigned stress, bool in_24h);
+ void pressure_today_value_init(void);
+-void falcon_save_pressure_data(unsigned stress, bool in_24h);
++
+ 
+ #ifdef __cplusplus
+ }
+diff --git a/watchhal/sensorhub_24h/sensorhub_pressure_common.h b/watchhal/sensorhub_24h/sensorhub_pressure_common.h
+index aca7e02..62495f5 100644
+--- a/watchhal/sensorhub_24h/sensorhub_pressure_common.h
++++ b/watchhal/sensorhub_24h/sensorhub_pressure_common.h
+@@ -27,7 +27,13 @@ void falcon_process_pressure_data(uint32_t timestamp, uint8_t value);
+ void swap_pressure_today_low_high(uint8_t *low, uint8_t *high, uint8_t val);
+ void set_pressure_change_flag(uint8_t flag);
+ uint8_t get_pressure_change_flag(void);
++
++// Not only pressure module internal calls
++#if defined(__WATCHHAL_BUILD__) || (defined(USE_SDNN_ALGO) || (defined(USE_HRV_SERVICE_ALGO) && defined(USE_RRI_ALGO)))
+ void set_pressure_threshold(uint16_t mode, uint32_t value);
++#else
++static inline void set_pressure_threshold(uint16_t mode, uint32_t value) { (void)mode; (void) value; }
++#endif
+ 
+ #ifdef __cplusplus
+ }
+diff --git a/watchhal/sensorhub_24h/sensorhub_task.c b/watchhal/sensorhub_24h/sensorhub_task.c
+index 67d9e84..c239021 100644
+--- a/watchhal/sensorhub_24h/sensorhub_task.c
++++ b/watchhal/sensorhub_24h/sensorhub_task.c
+@@ -154,3 +154,49 @@ void wt_send_all_oneday_sensor_data(void)
+         }
+     }
+ }
++
++void wt_update_sensor_data(SensorType sensor_type, struct sensor_dat_point_t *points, size_t count)
++{
++    const ASR24HSensorOps *ops = find_24h_ops_by_realtime_type(sensor_type);
++    if (ops && ops->update_value) {
++        ops->update_value(sensor_type, points, count);
++    }
++}
++
++int wt_update_and_sync_oneday_sensor_data(Sensor_Item *item, struct sensor_dat_point_t *heartrate_result) {
++    Sensor_Request_Info *node = NULL;
++    int no_need_cb = 0;
++    sensor_take_mutex(&item->mutex);
++
++    if (sensor_ll_is_empty(&(item->subscribe_cb_list))) {
++        sensor_release_mutex(&item->mutex);
++        return -1;
++    }
++
++    SENSOR_LL_READ(item->subscribe_cb_list, node) {
++        if (node->type == PpgSpo2) {
++            no_need_cb = 1;
++            wt_update_sensor_data(PpgSpo2, heartrate_result, 1);
++            wt_send_oneday_sensor_data(TAG_SPO2);
++        }
++
++        if (node->type == AsrPpgBp) {
++            no_need_cb = 1;
++            wt_update_sensor_data(AsrPpgBp, heartrate_result, 1);
++            wt_send_oneday_sensor_data(TAG_BP);
++        }
++
++        if (node->type == AsrPpgPressure) {
++            no_need_cb = 1;
++            wt_update_sensor_data(AsrPpgPressure, heartrate_result, 1);
++            wt_send_oneday_sensor_data(TAG_PRESSURE);
++        }
++    }
++
++    sensor_release_mutex(&item->mutex);
++    if (no_need_cb == 1) {
++        return -1;
++    }
++
++    return 0;
++}
+\ No newline at end of file
+diff --git a/watchhal/sensorhub_24h/sensorhub_task.h b/watchhal/sensorhub_24h/sensorhub_task.h
+index 042953b..b37447d 100644
+--- a/watchhal/sensorhub_24h/sensorhub_task.h
++++ b/watchhal/sensorhub_24h/sensorhub_task.h
+@@ -5,6 +5,7 @@
+ #include "falcon_config.h"
+ #include "sensorhub_private.h"
+ #include "sensor.h"
++#include "sensorhub.h"
+ 
+ 
+ #define U_INT32_MAX (4294967295)
+@@ -16,8 +17,12 @@
+ #define CACHE_DATA_IN_DAYS              (2)
+ #define HOUR_DATA_IN_ONE_DAY            (24)
+ 
+-void init_hr_sensor_rb(void);
++
+ void save_data_to_rb(int16_t sensor_type, struct sensor_dat_point_t *points, uint32_t cnt);
++
++// Not only watchhal module internal calls
++#if defined(__WATCHHAL_BUILD__) || defined(USE_CONFIG_24H_MONITOR)
++void init_hr_sensor_rb(void);
+ void wt_report_buffer_data(void);
+ 
+ void *wt_get_sensor_one_day_data(uint32_t tag);
+@@ -26,5 +31,24 @@ void wt_sync_sensor_one_day_data(uint32_t tag, void *data, uint32_t size);
+ void wt_reset_sensor_oneday_data(void);
+ void wt_send_oneday_sensor_data(uint32_t tag);
+ void wt_send_all_oneday_sensor_data(void);
++void wt_update_sensor_data(SensorType sensor_type, struct sensor_dat_point_t *points, size_t count);
++int wt_update_and_sync_oneday_sensor_data(Sensor_Item *item, struct sensor_dat_point_t *heartrate_result);
++#else
++static inline void init_hr_sensor_rb(void) {}
++static inline void wt_report_buffer_data(void) {}
++
++static inline void *wt_get_sensor_one_day_data(uint32_t tag) { (void)tag; }
++static inline uint32_t wt_get_sensor_one_day_data_size(uint32_t tag) { (void)tag; return 0; }
++static inline void wt_sync_sensor_one_day_data(uint32_t tag, void *data, uint32_t size) { (void)tag; (void)data; (void)size; }
++static inline void wt_reset_sensor_oneday_data(void) {}
++static inline void wt_send_oneday_sensor_data(void) {}
++static inline void wt_send_all_oneday_sensor_data(void) {}
++static inline void wt_update_sensor_data(SensorType sensor_type, struct sensor_dat_point_t *points, size_t count) {
++    (void)sensor_type; (void)points; (void)count;
++}
++static inline int wt_update_and_sync_oneday_sensor_data(Sensor_Item *item, struct sensor_dat_point_t *heartrate_result) {
++    (void)item; (void)heartrate_result; return 0;
++}
++#endif /* USE_CONFIG_24H_MONITOR */
+ 
+ #endif
+diff --git a/watchhal/sensorhub_24h_api.h b/watchhal/sensorhub_24h_api.h
+index c0e8e79..1e33401 100644
+--- a/watchhal/sensorhub_24h_api.h
++++ b/watchhal/sensorhub_24h_api.h
+@@ -63,6 +63,7 @@ typedef struct {
+     void*             (*get_oneday_data)(void);         /* 获取当天 24h 缓存数据指针 */
+     uint32_t          (*get_oneday_data_size)(void);    /* 获取当天数据大小 */
+     void              (*reset_oneday_data)(void);       /* 跨天重置数据 */
++    void              (*update_value)(SensorType sensor_type, struct sensor_dat_point_t *points, size_t count);
+     uint8_t           (*get_change_flag)(void);         /* 获取数据变更标记 */
+     void              (*set_change_flag)(uint8_t flag); /* 清除/设置变更标记 */
+ } ASR24HSensorOps;
+-- 
+2.43.0
+

@@ -1,0 +1,106 @@
+实际测试回调的结果如下,中括号内数字是时间戳：
+activity recognizer -------------------------
+[20002] activity = 0
+[42640] activity = 2
+[83156] activity = 99
+[117199] activity = 2
+[145482] activity = 0
+
+fall detection -------------------------
+[173182] this_is_fall : 1
+[223182] this_is_fall : 3
+
+sleep recognizer -------------------------
+[25621] activity = 2
+[93718] activity = 0
+[300432] activity = 7
+[990892] activity = 10
+[1080952] activity = 9
+[1921512] activity = 10
+
+step counter -------------------------
+[64303] this_is_step : 14
+[64783] this_is_step : 15
+[82991] this_is_step : 25
+[83511] this_is_step : 26
+[83991] this_is_step : 27
+[84871] this_is_step : 28
+[85871] this_is_step : 29
+[86271] this_is_step : 30
+[87151] this_is_step : 31
+[88071] this_is_step : 32
+[88511] this_is_step : 33
+[89151] this_is_step : 34
+[89671] this_is_step : 35
+[90231] this_is_step : 36
+[90871] this_is_step : 37
+[91431] this_is_step : 38
+[92271] this_is_step : 39
+[93151] this_is_step : 40
+[93631] this_is_step : 41
+[94471] this_is_step : 42
+[95191] this_is_step : 43
+[95751] this_is_step : 44
+[96575] this_is_step : 45
+[97650] this_is_step : 46
+[98130] this_is_step : 47
+[98890] this_is_step : 48
+[99530] this_is_step : 49
+[99890] this_is_step : 50
+[100570] this_is_step : 51
+[100970] this_is_step : 52
+[101610] this_is_step : 53
+[102090] this_is_step : 54
+[102669] this_is_step : 55
+[103069] this_is_step : 56
+[103589] this_is_step : 57
+[104109] this_is_step : 58
+[104949] this_is_step : 59
+[106029] this_is_step : 60
+[106589] this_is_step : 61
+[107189] this_is_step : 62
+[107829] this_is_step : 63
+[108229] this_is_step : 64
+[108829] this_is_step : 65
+[109309] this_is_step : 66
+[110149] this_is_step : 67
+[110669] this_is_step : 68
+[111749] this_is_step : 69
+[112229] this_is_step : 70
+[113069] this_is_step : 71
+[113429] this_is_step : 72
+[113909] this_is_step : 73
+[114469] this_is_step : 74
+[115029] this_is_step : 75
+[115549] this_is_step : 76
+[116109] this_is_step : 77
+[116669] this_is_step : 78
+[117149] this_is_step : 79
+[117469] this_is_step : 80
+[118389] this_is_step : 81
+[118789] this_is_step : 82
+[119389] this_is_step : 83
+[119869] this_is_step : 84
+[120469] this_is_step : 85
+[120909] this_is_step : 86
+[121389] this_is_step : 87
+[121909] this_is_step : 88
+[122307] this_is_step : 89
+[122981] this_is_step : 90
+
+tilt -------------------------
+[21440] tilt = 1
+[24200] tilt = 2
+[25880] tilt = 1
+[30320] tilt = 1
+[33178] tilt = 1
+[35218] tilt = 2
+[37738] tilt = 1
+[39577] tilt = 2
+[41637] tilt = 1
+[43136] tilt = 2
+[44320] tilt = 1
+[46215] tilt = 2
+[48275] tilt = 1
+[48710] tilt = 2
+[54094] tilt = 1

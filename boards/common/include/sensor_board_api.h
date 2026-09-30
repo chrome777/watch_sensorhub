@@ -1,0 +1,130 @@
+#ifndef __SENSOR_BOARD_API_H__
+#define __SENSOR_BOARD_API_H__
+
+#include "sensor_board_private.h"
+#ifdef CONFIG_SENSOR_USE_SPI
+#include "sensor_types.h"
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define __DMA_ALIGNED_ADDR_SIZE    32U
+#define __DMA_ALIGNED_LINE_SIZE    32U
+#define I2C_DMA_MIN_BUF_SIZE       __DMA_ALIGNED_LINE_SIZE
+
+#define round_boundary(value, boundary) \
+    ((__typeof__(value))((boundary) - 1))
+
+#define round_up(value, boundary) \
+    ((((value) - 1) | round_boundary(value, boundary)) + 1)
+
+#define SENSOR_MALLOC(a) malloc(a)
+#define SENSOR_FREE(a) \
+        do { \
+            if (a != NULL) { \
+                (void) free((void *)a); \
+                a = NULL; \
+            } \
+        } while (0)
+
+void set_sensor_log_level(uint16_t level);
+
+uint16_t get_sensor_log_level(void);
+
+enum {
+    SENSOR_LOG_LEVEL_ERROR      = 100,
+    SENSOR_LOG_LEVEL_WARNING    = 200,
+    SENSOR_LOG_LEVEL_INFO       = 300,  // 运行时log, 默认可以打印
+    SENSOR_LOG_LEVEL_DEBUG      = 400,  // debug时log, 默认不打印
+};
+
+/*debug level*/
+#define SENSOR_LOG_GLOBAL_LEVEL SENSOR_LOG_LEVEL_INFO
+
+#ifndef SENSOR_LOG_PRINT
+#define SENSOR_LOG_PRINT(logLevel, format, ...) \
+        do { \
+            if (logLevel <= get_sensor_log_level()) { \
+                printf(format "\n", ## __VA_ARGS__); \
+            } \
+        } while (0)
+#endif
+
+#define GRAVITY 9.80665f   //单位m/s2和g之间的转换,表示地球加速度的平均值
+
+#ifdef CONFIG_SENSOR_USE_SPI
+typedef struct {
+    spi_t bus;
+    spi_clk_t clk;
+    spi_mode_t work_mode;
+    spi_wire_mode_t wire_mode;
+    PinID cs;
+} sensor_spi_info_t;
+
+/* func: 根据sensor tag配置不同的cs pin */
+void sensor_spi_cs_config(SensorTag tag);
+
+/* func: 初始化对应的spi pin和bus */
+void sensor_spi_init(sensor_spi_info_t *info);
+
+/* func: spi write reg */
+int sensor_spi_write(sensor_spi_info_t *info, uint8_t reg_addr, uint8_t *data, unsigned int len);
+
+/* func: spi read reg */
+int sensor_spi_read(sensor_spi_info_t *info, uint8_t reg_addr, uint8_t *data, unsigned int len);
+#endif
+
+typedef void (*Sensor_Int_Handler)(void);
+
+void sensor_i2c_init(i2c_t dev, sasos_i2c_pin_reset_callback cb);
+void sensor_i2c_reset(i2c_t dev);
+int sensor_i2c_write(i2c_t dev, uint8_t slave_addr, uint8_t reg_addr, uint8_t *data, unsigned int len);
+int sensor_i2c_read(i2c_t dev, uint8_t slave_addr, uint8_t reg_addr, uint8_t *data, unsigned int len);
+
+void sensor_mfp_config(uint8_t index, PullMode pull);
+void sensor_set_gpio_direction(unsigned int gpio_num, unsigned char direction);
+unsigned int sensor_get_gpio_val(unsigned int gpio_num);
+void sensor_set_gpio_val(unsigned int gpio_num, unsigned char value);
+void sensor_gpio_enable_isr(unsigned int gpio_num, bool enable);
+void sensor_gpio_register_handler(unsigned int gpio_num, uint8_t edge_type, Sensor_Int_Handler func);
+void sensor_delay_ms(uint32_t ms);
+uint64_t sensor_get_ms(void);
+uint64_t sensor_get_delta_tick(uint64_t last_ticks);
+tick_t sensor_get_tick(void);
+void pmic_sensor_power_enable(unsigned char enable, unsigned char sensor);
+void sensor_take_mutex(sensor_mutex_t *mutex);
+void sensor_release_mutex(sensor_mutex_t *mutex);
+void sensor_delete_mutex(sensor_mutex_t *mutex);
+void sensor_new_mutex(sensor_mutex_t *mutex, const char *mutex_name);
+void sensor_create_timer(void **timer);
+void sensor_delete_timer(void *timer);
+void sensor_start_timer(void *timer, void *func, void *param, uint32_t ms, uint32_t repeat_ms);
+void sensor_stop_timer(void *timer);
+
+sensor_user_event_id_t sensor_create_user_event_flag(void);
+int sensor_send_user_event_flag(sensor_user_event_id_t id, uint32_t mask, uint32_t op);
+uint32_t sensor_wait_user_event_flag(sensor_user_event_id_t id, uint32_t mask, uint32_t op, uint32_t timeout);
+void sensor_user_event_flag_clear(sensor_user_event_id_t id, uint32_t mask);
+
+//cache
+void clean_dcache_range(const void *addr, size_t size);
+void invalidate_dcache_range(const void *addr, size_t size);
+void clean_invalidate_dcache_range(const void *addr, size_t size);
+
+//timestamp
+uint32_t time_to_seconds(const sensor_rtc_time *time);
+void seconds_to_time(int32_t tim, sensor_rtc_time *time);
+uint32_t get_today_current_sec_timestamps(void);
+uint32_t get_today_zero_sec_timestamps(void);
+unsigned int pmic_rtc_get_utc_sec(void);
+uint32_t get_today_utc_zero_sec_timestamps(void);
+uint32_t convert_local_to_utc_sec_timestamps(uint32_t local_sec);
+uint32_t convert_utc_to_local_sec_timestamps(uint32_t utc_sec);
+void hal_rtc_gettime(sensor_rtc_time *time);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

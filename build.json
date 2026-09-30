@@ -1,0 +1,59 @@
+[
+  {
+    "app": "sensorhub",
+    "path": "watchone_evb",
+    "toolchain": "riscv-none-elf.txt",
+    "container": "gcc-riscv",
+    "parameters": "-Dc_args=\"-DBOARD=WATCHONE\" -Dc_args=\"-DCUSTOM_PRODUCT=ASRMICRO_EVB\" -Dwarning_level=\"1\" -Dc_std=\"c18\""
+  },
+  {
+    "app": "sensorhub",
+    "path": "watchone_evb_wcn",
+    "toolchain": "riscv-none-elf.txt",
+    "container": "gcc-riscv",
+    "parameters": "-Dc_args=\"-DBOARD=WATCHONE\" -Dc_args=\"-DCUSTOM_PRODUCT=ASRMICRO_EVB_WCN\" -Dwarning_level=\"1\" -Dc_std=\"c18\""
+  },
+  {
+    "app": "sensorhub",
+    "path": "watchone_slt",
+    "toolchain": "riscv-none-elf.txt",
+    "container": "gcc-riscv",
+    "parameters": "-Dc_args=\"-DBOARD=WATCHONE\" -Dc_args=\"-DCUSTOM_PRODUCT=ASRMICRO_SLT\" -Dwarning_level=\"1\" -Dc_std=\"c18\""
+  },
+  {
+    "app": "sensorhub",
+    "path": "watchone_evb_asrmicro",
+    "toolchain": "riscv-none-elf.txt",
+    "container": "gcc-riscv",
+    "parameters": "-Dc_args=\"-DBOARD=WATCHONE\" -Dc_args=\"-DCUSTOM_PRODUCT=ASRMICRO_WATCH\" -Dwarning_level=\"1\" -Dc_std=\"c18\""
+  },
+  {
+    "app": "sensorhub",
+    "path": "watchone_evb_epicaigo",
+    "toolchain": "riscv-none-elf.txt",
+    "container": "gcc-riscv",
+    "parameters": "-Dc_args=\"-DBOARD=WATCHONE\" -Dc_args=\"-DCUSTOM_PRODUCT=EPICAIGO_WATCH\" -Dwarning_level=\"1\" -Dc_std=\"c18\""
+  },
+  {
+    "app": "sensorhub",
+    "path": "watchone_evb_sy10",
+    "toolchain": "riscv-none-elf.txt",
+    "container": "gcc-riscv",
+    "parameters": "-Dc_args=\"-DBOARD=WATCHONE\" -Dc_args=\"-DCUSTOM_PRODUCT=SY10_WATCH\" -Dwarning_level=\"1\" -Dc_std=\"c18\""
+  },
+  {
+    "app": "sensorhub",
+    "path": "watchone_evb_shokz",
+    "toolchain": "riscv-none-elf.txt",
+    "container": "gcc-riscv",
+    "parameters": "-Dc_args=\"-DBOARD=WATCHONE\" -Dc_args=\"-DCUSTOM_PRODUCT=SHOKZ_WATCH\" -Dwarning_level=\"1\" -Dc_std=\"c18\""
+  },
+  {
+    "app": "sensorhub",
+    "path": "watchtwo_evb",
+    "toolchain": "riscv-none-elf.txt",
+    "container": "gcc-riscv",
+    "parameters": "-Dc_args=\"-DBOARD=WATCHTWO\" -Dc_args=\"-DCUSTOM_PRODUCT=ASRMICRO_EVB\" -Dwarning_level=\"1\" -Dc_std=\"c18\""
+  },
+]
+

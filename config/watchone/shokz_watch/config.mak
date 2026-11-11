@@ -10,24 +10,24 @@
 #ACC driver
 #Refer to sensor_drv\gsensor\Readme
 ###################################
-CONFIG_ACC=y
+CONFIG_ACC=n
 
 
-CONFIG_LSM6DSV=y
+CONFIG_LSM6DSV=n
 ###################################
 #HR driver
 #Refer to sensor_drv\hrsensor\Readme
 ###################################
-CONFIG_HR=y
+CONFIG_HR=n
 
-CONFIG_MAX86174=y
+CONFIG_MAX86174=n
 
-CONFIG_HR_ALGO=y
-CONFIG_SPO2_ALGO=y
-CONFIG_24H_MONITOR=y
+CONFIG_HR_ALGO=n
+CONFIG_SPO2_ALGO=n
+CONFIG_24H_MONITOR=n
 
-CONFIG_PPG_ACCEL=y
-CONFIG_PPG_ACCEL_KX122=y
+CONFIG_PPG_ACCEL=n
+CONFIG_PPG_ACCEL_KX122=n
 ###################################
 #ALS driver
 #Refer to sensor_drv\als_sensor\Readme

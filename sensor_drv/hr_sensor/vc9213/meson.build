@@ -4,7 +4,7 @@ drv_vc9213_ss.add(files(
   'vc921x_driver.c',
   'vc921x_core.c',
   'vc921x_user_app.c',
-#  'vc921x_original_data_send.c'
+  'vc921x_original_data_send.c'
 ))
 
 drv_vc9213_inc = include_directories(

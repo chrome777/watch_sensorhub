@@ -7,10 +7,10 @@
  * @Description: 
  **********************************************************************************************/
 /* system include */
-#include "os_timer.h"
-#include <simple_ble_service.h>
-#include "wristband_global_data.h"
-extern RtkWristBandSysType_t RtkWristbandSys;
+//#include "os_timer.h"
+//#include <simple_ble_service.h>
+//#include "wristband_global_data.h"
+//extern RtkWristBandSysType_t RtkWristbandSys;
 /* vcare include */
 #include "vcare_device_com.h"
 #include "vc921x_sample_result.h"
@@ -60,6 +60,9 @@ extern void vc921x_drv_get_wear_detail_result( unsigned char *bio_ret, unsigned 
 
 void vc921x_send_orginal_data(vcare_ppg_device_t *pdev, gsensor_axes *pgsensor, unsigned char ppgsize)
 {
+    if (!get_hr_sensor_log_on()) {
+        return;
+    }
     unsigned char i = 0;
     unsigned char j = 0;
     unsigned char slot_k = 0;
@@ -162,7 +165,7 @@ float vc921x_calc_sample_data_coefficient( unsigned int ppg_data, unsigned char 
 	return calc_coeff;
 }
 
-
+#if 0
 /**********************************************************************************************************
  *	对苹果手机APP不能连续接收长段数据，利用软件定时器，进行分包发送
  *	创建软件定时器及数据分包处理
@@ -240,13 +243,13 @@ void vc921x_send_orginal_data_timer_init(void)
     os_timer_restart(&debug_send_timer, TIMER_BLE_GAP);
     os_timer_stop(&debug_send_timer);
 }
-
+#endif
 static void debug_orginal_data_send(unsigned short int size)
 {
     buf_index = 0;
     buf_size = size;
-    VCARE_DBG_LOG("debug_orginal_data_send = %d", size);
-#if 1
+    VCARE_DBG_LOG("debug_orginal_data_send = %d, timestamp:%llums.", size, sensor_get_ms());
+#if 0
     if (buf_size <= BLE_PACK_SIZE)
     {
         send_data_by_ble(ble_buf, size);
@@ -260,8 +263,9 @@ static void debug_orginal_data_send(unsigned short int size)
 #else
     for (unsigned char i = 0; i * 8 < size; i++)
     {
-        VCARE_DBG_LOG("[%d~%d]:%02x %02x %02x %02x , %02x %02x %02x %02x", i * 8, (i + 1) * 8,
+        VCARE_DBG_LOG("orginal-[%d~%d]:%02x %02x %02x %02x , %02x %02x %02x %02x", i * 8, (i + 1) * 8,
                    ble_buf[i * 8], ble_buf[i * 8 + 1], ble_buf[i * 8 + 2], ble_buf[i * 8 + 3], ble_buf[i * 8 + 4], ble_buf[i * 8 + 5], ble_buf[i * 8 + 6], ble_buf[i * 8 + 7]);
     }
 #endif
 }
+

@@ -130,6 +130,10 @@
  * 心率的后台监测
  * 3607 CR5 run, code in libwatch
  * 3660 move from mcu to sensorhub.
+ * sensorhub.c, sensor_item_exec_callback
+ * USE_CONFIG_24H_MONITOR, 是把mcu侧的心率24小时监控的逻辑代码从mcu搬移到sensorhub内
+ * 原来的mcu订阅心率。都是有mcu的callback函数，现在mcu的订阅心率和mcu的心率数据从callback都改成了sensorhub本地实现。所以不需要发rpc给mcu了
+ * 所以这里变成sensorhub，直接调用node->callback(sensorhub的函数), 不使用sensorhub_rpc_send_data
  */
 #ifdef CONFIG_24H_MONITOR
 #define USE_CONFIG_24H_MONITOR

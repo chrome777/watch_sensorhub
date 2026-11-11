@@ -409,11 +409,13 @@ static int32_t pah8112esClose(SensorDevice *dev)
     finish_debug_data(dev);
 #endif
 
+    SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "[%s] : close sensor [%d] sport status [%d] need rri [%d]!", __func__, dev->tag, sensor_get_sport_status(), get_sleep_need_rri());
+
     if (sensor_get_sport_status() && dev->tag != TAG_HEART) {
         return pah8112esOpen(get_sensor_device(TAG_HEART));
     }
 
-    if (get_sleep_need_rri() && dev->tag != TAG_RRI) {
+    if (hr_sensor_power_flag == 0 && get_sleep_need_rri() && dev->tag != TAG_RRI) {
         return pah8112esOpen(get_sensor_device(TAG_RRI));
     }
 
@@ -431,6 +433,8 @@ static int32_t pah8112esOpen(SensorDevice *dev)
     if (!dev) {
         goto error;
     }
+
+    SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "[%s] : open sensor [%d] last device [%d] power [%d]!", __func__, dev->tag, pah8112es_last_device, hr_sensor_power_flag);
 
     //最后一位表示佩戴状态，中断模式下佩戴状态保存在全局变量，只有触发中断时才更新该值。不clear这一状态位。
     reset_hr_sensor_result();

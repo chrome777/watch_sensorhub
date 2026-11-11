@@ -364,7 +364,7 @@ CORE921x_FUNC_RAM_SECTION int __core921x_read_fifo_data(vc921x_sample_info_t *ps
 	unsigned char rindex = *pread_fifoaddr;
 	unsigned char read_size = 0, wait_size = 0;;
 	unsigned char fifo_data[192] = {0};
-	unsigned char tmp_fifo_data[192] __attribute__ ((aligned(32)));
+	DECLARE_CACHELINE_BUFFER(tmp_fifo_data, 192);
 	/* fifo有效通道数量 */
 	unsigned char ppg_freq_slot_num = 0; /* ppg频率下ppg_slot的数量*/
 	unsigned char ps_freq_slot_num = 0;	 /* ps频率下psbio_slot的数量*/

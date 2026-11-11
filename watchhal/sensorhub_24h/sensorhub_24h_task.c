@@ -245,7 +245,7 @@ uint8_t get_pressure_callback_value(void)
     return g_stress_serivce_info.callback_value;
 }
 
-uint8_t get_working_24h_task(void)
+sensor_24h_t get_working_24h_task(void)
 {
     return Working_24H_Task;
 }
@@ -2085,6 +2085,7 @@ static void *lasting_24h_task_handle(void *para)
                     break;
                 case FALCON_SENSORHUB_24H_RELEASE:
                     p_24h = (sensor_24h_t)(msg.content.value);
+                    printf("%s FALCON_SENSORHUB_24H_RELEASE p_24h:%.d\n", __func__, p_24h);
                     release_24h_sensor_timer(p_24h);
                     real_release_24h_sensor(p_24h);
                     if (get_sleep_need_rri()) {
@@ -2119,6 +2120,14 @@ end:
                         request_release_sleep_rri_sensor(0);
                     }
                     break;
+                case FALCON_SENSORHUB_SET_24H_PERIOD:
+                    p_24h = get_working_24h_task();
+                    if (p_24h == 0) {
+                        p_24h = get_foreground_working();
+                    }
+                    printf("%s FALCON_SENSORHUB_24H_SET_PERIOD p_24h:%.d\n", __func__, p_24h);
+                    set_24h_monitor_period(p_24h, msg.content.value);
+                    break;
                 default:
                     break;
             }
@@ -2139,7 +2148,7 @@ void lasting_24h_timer_handle_sleep_rri_event(uint32_t value)
     if (lasting_task_pid > 0) {
         status = sasos_msg_send((sasos_msg_t *)&ev, lasting_task_pid);
         if (status != 1) {
-            printf("lasting task send event failed!,param = %d, status = %ld", status, value);
+            printf("lasting task send event failed!,, status = %ld, param = %d", status, value);
         }
     }
 }
@@ -2164,7 +2173,23 @@ static void lasting_24h_timer_handle_event(void *param)
     if (lasting_task_pid > 0) {
         status = sasos_msg_send((sasos_msg_t *)&ev, lasting_task_pid);
         if (status != 1) {
-            printf("lasting task send event failed!,param = %d, status = %d", status, *(uint8_t *)param);
+            printf("lasting task send event failed!, status = %d, param = %d.", status, *(uint8_t *)param);
+        }
+    }
+}
+
+void lasting_24h_task_send_event(uint16_t cmd, void *param)
+{
+    sensorhub_msg_t ev = { 0 };
+    int status;
+
+    ev.type = cmd;
+    ev.content.value = (uint32_t)(*(sensor_24h_t *)param);
+
+    if (lasting_task_pid > 0) {
+        status = sasos_msg_send((sasos_msg_t *)&ev, lasting_task_pid);
+        if (status != 1) {
+            printf("lasting task send event failed!,status = %d, cmd = %d, param = %d.", status, cmd, *(uint8_t *)param);
         }
     }
 }

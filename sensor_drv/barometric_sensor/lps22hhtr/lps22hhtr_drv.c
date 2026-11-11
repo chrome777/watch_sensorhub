@@ -200,8 +200,7 @@ static int32_t lps22hhtr_fifo_read_data(SensorDevice *dev)
     }
 
     int data_size = data_number * 5;
-    int buf_size = round_up(data_size, __DMA_ALIGNED_LINE_SIZE);
-    uint8_t raw_buf[buf_size] __attribute__((aligned(32))); /* byte0 press_xl, byte1 press_l, byte2 press_h, byte3 temp_l, byte4 temp_h */
+    DECLARE_CACHELINE_BUFFER(raw_buf, data_size);
     lps22hh_fifo_data_t *data_p = NULL;
 
     data_p = (lps22hh_fifo_data_t *)raw_buf;

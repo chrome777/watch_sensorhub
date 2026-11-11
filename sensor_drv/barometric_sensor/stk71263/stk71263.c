@@ -1042,8 +1042,7 @@ static int stk71263_fifo_read_frames(SensorDevice *dev)
         return IOT_ERR_S_FAILURE;
     }
 
-    int size = round_up(fifo_len, __DMA_ALIGNED_LINE_SIZE);
-    uint8_t buf[size] __attribute__((aligned(32)));
+    DECLARE_CACHELINE_BUFFER(buf, fifo_len);
 
     /*
      * 从 FIFO_DATA(0x14) 开始 burst read。

@@ -97,7 +97,8 @@ typedef enum {
     EVENT_SENSORHUB_SET_DIRECTION,
     EVENT_SENSORHUB_INIT_ALGO,
     EVENT_SENSORHUB_DEINIT_ALGO,
-    EVENT_SENSORHUB_AG_RAW_DATA_OP
+    EVENT_SENSORHUB_AG_RAW_DATA_OP,
+    EVENT_SENSORHUB_EXECUTE_FACTORY_TEST,
 } SensorHub_Event_Tag;
 
 void sensor_type_remap_to_sensor_tag(SensorType type, SensorTag tag);
@@ -143,11 +144,13 @@ typedef enum {
 /* raw data path */
 #define DATA_PATH_FILE_UPLOAD  (0) // 写入文件并后台上传
 #define DATA_PATH_BLE_DIRECT   (1) // 直接通过蓝牙发送
+#define RAW_DATA_BUF_LEN 200
 
 typedef struct __attribute__((packed)) {
     uint32_t enable;
     uint16_t raw_data_type;
     uint16_t raw_data_rate;
+    uint16_t raw_data_len;
     uint16_t data_path;
 } raw_data_setting_t;
 

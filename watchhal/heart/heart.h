@@ -17,6 +17,8 @@ typedef struct {
     uint8_t today_min;
     uint8_t today_max;
     uint8_t now_heartRateVal;
+    uint8_t static_hr_high_thr;
+    uint8_t static_hr_low_thr;
     float hr_avg;
     uint32_t hr_avg_cnt;
     uint32_t d_rest;

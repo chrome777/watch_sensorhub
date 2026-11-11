@@ -27,17 +27,24 @@ uint16_t get_sensor_log_level(void)
  * sufficient fifo_buffer_size = (4 + 3584) * 4 = 14352
  */
 
-#define I2C0_FIFO_SIZE  1024
+#define I2C0_FIFO_SIZE  1024 //1024是指1024个u32， 共1024*4个字节。sasos的接口定义的buffer是u32的倍数。
 #define I2C1_FIFO_SIZE  1024
 #define I2C2_FIFO_SIZE  1024
-#define I2C3_FIFO_SIZE  round_up(3600, __DMA_ALIGNED_LINE_SIZE) /* lsm6dsox gsensor max fifo wm is 512,per data is 7 bytes, slave_w + reg_addr + slave_r + data */
+#define I2C3_FIFO_SIZE  CACHELINE_ALIGN_UP(3600) /* lsm6dsox gsensor max fifo wm is 512,per data is 7 bytes, slave_w + reg_addr + slave_r + data */
 
-static uint32_t i2c0_fifo_buf[I2C0_FIFO_SIZE] __attribute__ ((aligned(32)));
-static uint32_t i2c1_fifo_buf[I2C1_FIFO_SIZE] __attribute__ ((aligned(32)));
-static uint32_t i2c2_fifo_buf[I2C2_FIFO_SIZE] __attribute__ ((aligned(32)));
-static uint32_t i2c3_fifo_buf[I2C3_FIFO_SIZE] __attribute__ ((aligned(32)));
 
-static uint32_t *i2c_fifo_bufs[] = {
+//1024是指1024个u32， 是1024*4个字节。sasos的接口定义的buffer是u32的倍数。
+#define I2C_FIFO_SIZE_OF_BYTES(size_of_u32)    ((size_of_u32) * 4)
+
+/*
+ * i2cX_fifo_buf 存放组包后的数据.
+ */
+static DECLARE_CACHELINE_BUFFER(i2c0_fifo_buf, I2C_FIFO_SIZE_OF_BYTES(I2C0_FIFO_SIZE));
+static DECLARE_CACHELINE_BUFFER(i2c1_fifo_buf, I2C_FIFO_SIZE_OF_BYTES(I2C1_FIFO_SIZE));
+static DECLARE_CACHELINE_BUFFER(i2c2_fifo_buf, I2C_FIFO_SIZE_OF_BYTES(I2C2_FIFO_SIZE));
+static DECLARE_CACHELINE_BUFFER(i2c3_fifo_buf, I2C_FIFO_SIZE_OF_BYTES(I2C3_FIFO_SIZE));
+
+static uint8_t *i2c_fifo_bufs[] = {
     i2c0_fifo_buf,
     i2c1_fifo_buf,
     i2c2_fifo_buf,
@@ -169,6 +176,10 @@ int sensor_spi_read(sensor_spi_info_t *info, uint8_t reg_addr, uint8_t *data, un
  * 引脚先切换至 Power Down 状态，再重新配置为 Strong Pull-up 状态，
  * 以恢复 I2C 控制器及总线引脚的正常工作状态。
  * gcc和心率不要直接调用这个函数，需要使用sensor_i2c_recovery函数，外面再加了一次sensor的锁
+ * 注意：
+ * 调用该函数前，外层禁止再次持有同一个 I2C mutex。
+ * SASOS mutex 不支持同一任务重复持锁，否则可能导致死锁。
+ *
  */
 void sensor_i2c_reset(i2c_t dev)
 {
@@ -180,11 +191,78 @@ void sensor_i2c_reset(i2c_t dev)
 }
 
 /**
+ * @brief 设置指定 Sensor I2C 的 SCL/SDA 引脚上下拉状态
+ *
+ * 函数内部会先获取对应 I2C mutex，避免在 I2C 传输过程中修改引脚状态。
+ * pin_level = 1 时将 SCL/SDA 配置为 StrongPullUp，
+ * pin_level = 0 时将 SCL/SDA 配置为 PullDown。
+ * 配置完成后释放 I2C mutex。
+ *
+ * 注意：
+ * 调用该函数前，外层禁止再次持有同一个 I2C mutex。
+ * SASOS mutex 不支持同一任务重复持锁，否则可能导致死锁。
+ *
+ * @param dev:  I2C 控制器索引
+ * @param pin_level: 1 表示强上拉，0 表示下拉
+ */
+void sensor_i2c_pin_set_level(i2c_t dev, uint8_t pin_level)
+{
+    sasos_i2c_acquire(dev);
+
+    sasos_i2c_pin_set_level(dev, pin_level);
+
+    sasos_i2c_release(dev);
+}
+
+/*
+ * 函数内部会先获取对应 I2C mutex，
+ * 注意：sasos_i2c_set_speed() 仅更新I2C速率配置，
+ * 调用 sasos_i2c_reset() 重新初始化硬件，速率配置才会生效。
+ * 后续修改I2C速率时，需要在set_speed之后调用reset。
+ */
+void sensor_i2c_set_speed(sasos_i2c_t dev)
+{
+    sasos_i2c_speed_t speed = I2C_SPEED_FAST;
+
+    sasos_i2c_acquire(dev);
+
+#ifdef SYS_I2C0_SPEED
+    if (dev == SYS_I2C0) {
+        speed = SYS_I2C0_SPEED;
+    }
+#endif
+
+#ifdef SYS_I2C1_SPEED
+    if (dev == SYS_I2C1) {
+        speed = SYS_I2C1_SPEED;
+    }
+#endif
+
+#ifdef SYS_I2C2_SPEED
+    if (dev == SYS_I2C2) {
+        speed = SYS_I2C2_SPEED;
+    }
+#endif
+
+#ifdef SYS_I2C3_SPEED
+    if (dev == SYS_I2C3) {
+        speed = SYS_I2C3_SPEED;
+    }
+#endif
+
+    sasos_i2c_set_speed(dev, speed);
+    sasos_i2c_reset(dev);
+
+    sasos_i2c_release(dev);
+}
+
+/**
  * @brief 初始化 Sensor I2C 接口。
  *
  * @note 本函数在整个系统运行期间只能调用一次，不允许重复初始化。
  */
-void sensor_i2c_init(i2c_t dev, sasos_i2c_pin_reset_callback cb)
+void sensor_i2c_init(i2c_t dev, sasos_i2c_pin_reset_callback reset_cb,
+                     sasos_i2c_pin_set_level_callback set_level_cb)
 {
 #ifdef BUILD_IN_PC_SIMULATOR
     (void)dev;
@@ -194,41 +272,16 @@ void sensor_i2c_init(i2c_t dev, sasos_i2c_pin_reset_callback cb)
 #elif defined(USE_WATCH_SPORT)
     i2c_initialize(dev);
 #else
-    if (!cb) {
-        printf("sensor_i2c_init: pin reset callback is NULL, dev=%d\n", dev);
-        return;
-    }
-    sasos_i2c_init(dev, (void *)i2c_fifo_bufs[dev], i2c_fifo_sizes[dev], cb);
+    sasos_i2c_init(dev, (void *)i2c_fifo_bufs[dev], i2c_fifo_sizes[dev], reset_cb, set_level_cb);
 
     /* i2c init之后此dev->mutex已经生效, i2c_set_speed期间需要上锁与读写操作进行互斥 */
+    sensor_i2c_set_speed(dev);
+
+/*
     sasos_i2c_acquire(dev);
-
-#ifdef SYS_I2C0_SPEED
-    if (dev == SYS_I2C0) {
-        sasos_i2c_set_speed(dev, SYS_I2C0_SPEED);
-    }
-#endif
-
-#ifdef SYS_I2C1_SPEED
-    if (dev == SYS_I2C1) {
-        sasos_i2c_set_speed(dev, SYS_I2C1_SPEED);
-    }
-#endif
-
-#ifdef SYS_I2C2_SPEED
-    if (dev == SYS_I2C2) {
-        sasos_i2c_set_speed(dev, SYS_I2C2_SPEED);
-    }
-#endif
-
-#ifdef SYS_I2C3_SPEED
-    /* workaround: set i2c3 speed is 100KHZ for watch1 A0 gsensor read */
-    if (dev == SYS_I2C3) {
-        sasos_i2c_set_speed(dev, SYS_I2C3_SPEED);
-    }
-#endif
-
+    //if add more
     sasos_i2c_release(dev);
+*/
 #endif
 }
 
@@ -291,7 +344,7 @@ int sensor_i2c_read(i2c_t dev, uint8_t slave_addr, uint8_t reg_addr, uint8_t *da
      */
 
     if (len >= 8) {
-        if (((uint32_t)data) & (__DMA_ALIGNED_ADDR_SIZE - 1U)) {
+        if (!IS_CACHELINE_ALIGNED(data)) {
             printf("[%s] dev%d, slave_addr:0x%x, reg_addr:0x%x, len:%d, data addr is not 32 align!\n", __func__, dev, slave_addr, reg_addr, len);
             return -1;
         }
@@ -348,16 +401,11 @@ void sensor_mfp_config(uint8_t index, PullMode pull)
 #ifdef USE_VAD_SENSOR
         case 7:
             shub_drv_pin_cfg(VAD_SENSOR_GPIO_INT, Alt0, pull, EdgeFall, DrvStrDefault);//vad int1
+            break;
 #endif
         default:
-            shub_drv_pin_cfg(AG_SENSOR_GPIO_INT1, Alt0, pull, EdgeRise, DrvStrDefault);     //gsensor int1
-            shub_drv_pin_cfg(HR_SENSOR_GPIO_INT1, HR_SENSOR_GPIO_ALT, pull, EdgeRise, DrvStrDefault);     //hrm int1
-            //shub_drv_pin_cfg(ALS_SNESOR_GPIO_INT1, Alt0, pull, EdgeRise, DrvStrDefault);//als int1
-            shub_drv_pin_cfg(BARO_SENSOR_GPIO_INT1, Alt0, pull, EdgeRise, DrvStrDefault);   //baro int1
-            //shub_drv_pin_cfg(UV_SENSOR_GPIO_INT1, Alt0, pull, EdgeRise, DrvStrDefault);//uv int1
-#ifdef USE_VAD_SENSOR
-            shub_drv_pin_cfg(VAD_SENSOR_GPIO_INT, Alt0, pull, EdgeFall, DrvStrDefault);  //vad int
-#endif
+            /* GPIO 配置完全由外部传感器订阅控制，未订阅时不修改对应 AON GPIO 的配置 */
+            SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "No sensor subscription, keep AON GPIO configuration unchanged");
             break;
     }
 #endif

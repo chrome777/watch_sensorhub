@@ -72,7 +72,7 @@ bool pah_comm_read(uint8_t addr, uint8_t *data)
     return true;
 }
 
-static uint8_t g_burst_fifo[round_up(200, __DMA_ALIGNED_LINE_SIZE)] __attribute__ ((aligned(32)));
+static DECLARE_CACHELINE_BUFFER(g_burst_fifo, 200);
 
 bool pah_comm_burst_read(uint8_t addr, uint8_t *data, uint8_t num)
 {

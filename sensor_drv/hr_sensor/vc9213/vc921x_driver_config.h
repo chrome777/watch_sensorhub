@@ -54,7 +54,7 @@ extern unsigned short int VC921x_CFG_MCU_TICK_FREQUENCY; /* extern unsigned shor
  * Configuration hardware:PD/BIO channl; sport heartrate param;
  ***************************************************************************/
 /* (VC921x_SLOT_CHSEL_PD11):setting ppgchx pd0+pd1, (VC921x_SLOT_CHSEL_PD01),setting pd0, (VC921x_SLOT_CHSEL_PD10),setting pd1  vc921x_core_com.h@VC921x_SLOT_CHSEL*/
-#define VC921x_CFG_PPG_CHANNL_SELECT	(VC921x_SLOT_CHSEL_PD10)
+#define VC921x_CFG_PPG_CHANNL_SELECT	(VC921x_SLOT_CHSEL_PD01)
 /* (VC921x_BIO_CHSEL_PD11),setting biochx pd0+pd1, (VC921x_BIO_CHSEL_ETP1),setting extern touch vc921x_core_com.h@VC921x_BIO_CHSEL*/
 #define VC921x_CFG_BIO_CHANNL_SELECT	(VC921x_BIO_CHSEL_PD11) 
 #define VC921x_CFG_SPORT_HR_OVERSAMPLE (3) /* oversample = 2^N */
@@ -65,7 +65,7 @@ extern unsigned short int VC921x_CFG_MCU_TICK_FREQUENCY; /* extern unsigned shor
  ***************************************************************************/
 #define VC921x_CFG_WEAR_DETECTION (VC921x_FUNC_ENABLE)
 #define VC921x_CFG_WEAR_DEFAULT_STA (VC921x_WEAR_DFT_HOLD)
-#define VC921x_CFG_WEAR_BIO_EN (VC921x_FUNC_DISABLE)
+#define VC921x_CFG_WEAR_BIO_EN (VC921x_FUNC_ENABLE)
 #define VC921x_CFG_WEAR_ALG_EN (VC921x_FUNC_DISABLE)
 #define VC921x_CFG_WEAR_ACC_EN (VC921x_FUNC_DISABLE)
 #define VC921x_CFG_WEAR_HOLD_CNT (1)

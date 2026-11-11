@@ -46,7 +46,7 @@
 // globals
 bool useSpi = false;
 //uint8_t readBuf[NUM_SAMPLES_PER_INT*NUM_BYTES_PER_SAMPLE];    // array to store register reads
-uint8_t readBuf[round_up(NUM_SAMPLES_PER_INT*NUM_BYTES_PER_SAMPLE, __DMA_ALIGNED_LINE_SIZE)] __attribute__ ((aligned(32)));    // array to store register reads
+uint8_t DECLARE_CACHELINE_BUFFER(readBuf, NUM_SAMPLES_PER_INT*NUM_BYTES_PER_SAMPLE);    // array to store register reads
 uint32_t adcCountArr[NUM_SAMPLES_PER_INT];                    // array to store ADC counts
 
 void doSPI(uint8_t csPin, uint8_t *tx_buf, uint8_t tx_len, uint8_t *rx_buf, uint8_t rx_len)

@@ -1436,8 +1436,7 @@ static int32_t qmax981_read_fifo_data(SensorDevice *dev)
     }
 
     read_len = data_count * QMAX981_FIFO_FRAME_SIZE;
-    int buf_size = round_up(read_len , __DMA_ALIGNED_LINE_SIZE);
-    uint8_t fifo_buf[buf_size] __attribute__((aligned(32))); /* byte0:tag byte1 -byte7 is x, y, z data */
+    DECLARE_CACHELINE_BUFFER(fifo_buf, read_len); /* byte0:tag byte1 -byte7 is x, y, z data */
 
     update_sensor_dev_interval_time(dev, data_count);
     cur_time_ns = dev->new_timestamp - data_count * dev->interval_time;

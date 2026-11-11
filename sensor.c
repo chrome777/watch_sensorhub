@@ -735,33 +735,34 @@ static void gsensor_dynamic_adjustment_odr_and_fifo_watermark(SensorDevice *sens
 
 #ifdef SENSOR_RAW_DATA_SAVE_ENABLE
     raw_data_setting_t setting = get_sensorhub_raw_data_setting();
-#endif
 
-#ifdef SENSOR_RAW_DATA_SAVE_ENABLE
+    /**
+     * case1: ui ag app设置采集方式为蓝牙实时上传模式DATA_PATH_BLE_DIRECT，不写入文件
+     * 不会采集ppg，只需要保证ag raw data数据采集，ag raw data采集频率支持25/50/100hz
+     * case2: ui ag app设置采集方式为文件存储模式DATA_PATH_FILE_UPLOAD，先存文件再上传
+     * ag raw data的wm需要和ppg进行匹配，使用默认配置
+     */
     if ((AsrAccelRawData_is_requested || AsrGyroRawData_is_requested)) {
-        if (setting.raw_data_rate == SENSOR_SAMPLING_FREQUENCY_100HZ) {
-            if (setting.data_path) {
-                fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_QUICKLY;
-            } else {
+        if (setting.data_path == DATA_PATH_BLE_DIRECT) {
+            fifo_depth = setting.raw_data_len;
+            if (setting.raw_data_rate == SENSOR_SAMPLING_FREQUENCY_100HZ) {
+                max_odr = SENSOR_SAMPLING_FREQUENCY_100HZ;  // 100hz
+            }
+            else if (setting.raw_data_rate == SENSOR_SAMPLING_FREQUENCY_50HZ) {
+                max_odr = SENSOR_SAMPLING_FREQUENCY_50HZ;  // 50hz
+            }
+            else if (setting.raw_data_rate == SENSOR_SAMPLING_FREQUENCY_25HZ) {
+                max_odr = SENSOR_SAMPLING_FREQUENCY_25HZ;  // 25hz
+            }
+        } else {
+            if (setting.raw_data_rate == SENSOR_SAMPLING_FREQUENCY_100HZ) {
                 fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_100HZ;
+                max_odr = SENSOR_SAMPLING_FREQUENCY_100HZ;  // 100hz
             }
-            max_odr = SENSOR_SAMPLING_FREQUENCY_100HZ;  // 100hz
-        }
-        else if (setting.raw_data_rate == SENSOR_SAMPLING_FREQUENCY_50HZ) {
-            if (setting.data_path) {
-                fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_QUICKLY;
-            } else {
+            else if (setting.raw_data_rate == SENSOR_SAMPLING_FREQUENCY_50HZ || setting.raw_data_rate == SENSOR_SAMPLING_FREQUENCY_25HZ) {
                 fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_50HZ;
+                max_odr = SENSOR_SAMPLING_FREQUENCY_50HZ;  // 50hz
             }
-            max_odr = SENSOR_SAMPLING_FREQUENCY_50HZ;  // 50hz
-        }
-        else if (setting.raw_data_rate == SENSOR_SAMPLING_FREQUENCY_25HZ) {
-            if (setting.data_path) {
-                fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_QUICKLY;
-            } else {
-                fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_25HZ;
-            }
-            max_odr = SENSOR_SAMPLING_FREQUENCY_25HZ;  // 25hz
         }
     }
     else
@@ -776,9 +777,11 @@ static void gsensor_dynamic_adjustment_odr_and_fifo_watermark(SensorDevice *sens
             fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_ASRSTEPCOUNT;
         }
     }
+#ifdef CONFIG_HR
     else if (get_current_hr_sensor_device() && get_current_hr_sensor_device()->tag == TAG_HRV) {
             fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_HR_SENSOR_200HZ;
     }
+#endif
     else if (Accel_is_requested) {
         if (GSENSOR_FIFO_WATER_MARK_LEVEL_ACCEL > fifo_depth) {
             fifo_depth = GSENSOR_FIFO_WATER_MARK_LEVEL_ACCEL;
@@ -791,6 +794,10 @@ static void gsensor_dynamic_adjustment_odr_and_fifo_watermark(SensorDevice *sens
     }
 
     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "%s[%d] fifo_depth %u max_odr %u\n", __func__, __LINE__, fifo_depth, max_odr);
+    if (fifo_depth > sensor->info->hardware_info->fifo_max) {
+        fifo_depth = sensor->info->hardware_info->fifo_max;
+        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_WARNING, "%s[%d] fifo_depth exceeded fifo_max %u!\n", __func__, __LINE__, fifo_depth, sensor->info->hardware_info->fifo_max);
+    }
 
     if ((sensor->info->fifo_wm != fifo_depth) || flag) {
         sensor->info->fifo_wm = fifo_depth;
@@ -936,10 +943,6 @@ uint32_t sensor_open(SensorTag tag, SensorItemInfo item_info, uint8_t index)
     sensor_take_mutex(&sensor_init_mutex);
     sensor_is_open = 1;
 
-#ifdef SENSOR_HUB_APP
-    sensor_open_i2c_pin_config_func(tag, 1);
-#endif
-
 retry:
     sensor = get_sensor_device(tag);
     if (!sensor) {
@@ -1073,9 +1076,11 @@ success:
     if ((tag == TAG_ACCEL) || (tag == TAG_GYRO)) {
         gsensor_dynamic_adjustment_odr_and_fifo_watermark(sensor, 0);
     }
+#ifdef CONFIG_HR
     else if (tag == TAG_OFFBODY) {
         ret = judge_wear_check_support_mode(sensor);
     }
+#endif
     else {
 
         /* 支持所有设定fifo mode的sensor动态调节odr,这里不需要再次调用set odr */
@@ -1276,7 +1281,7 @@ static int32_t sensor_recovery(SensorDevice *dev)
     return ret;
 }
 
-#ifdef GSENSER_DATA
+#if defined(GSENSER_DATA) && defined(CONFIG_HR)
 static uint32_t gsensor_irq_count;
 static int gsensor_acc_shift = -1;
 
@@ -1402,6 +1407,10 @@ static void gsensor_covert_raw_data_for_hr(SensorDevice *dev)
     }
 
     for (i = 0; i < count; i++) {
+        if (data_buf[i].axis == TripleAxisGyroscope) {
+            continue;
+        }
+
         if (hr_dev->info->sensor_model == HR_SENSOR_BD1688) {
             raw[0] = (int16_t)(data_buf[i].x);
             raw[1] = (int16_t)(data_buf[i].y);
@@ -1730,7 +1739,7 @@ static void sensor_run_loop_thread(void *param)
  * 如果ACC是600ms，就600*2ms为心率周期，
  * 如果ACC是1200ms，就1200ms为心率周期
  */
-#ifdef GSENSER_DATA
+#if defined(GSENSER_DATA) && defined(CONFIG_HR)
                     if (get_start_gsensor_data_to_hr_sensor_flag()) {
                         gsensor_covert_raw_data_for_hr(dev);
                         gsensor_irq_count++;
@@ -1941,13 +1950,15 @@ void sensor_i2c_dev_all_init(void)
 {
 #if defined SENSOR_HUB_APP
     /* i2c pin 上下电初始化必须先跑。函数没有i2c的锁保护。所以只能初始化执行一次 */
-    sensor_i2c_pin_init();
+    //sensor_i2c_pin_init();
 
     /* sasos初始化i2c的，新建立锁保护。也只能初始化执行一次， i2c恢复请使用sensor_i2c_recovery */
-    sensor_i2c_init(SYS_I2C0, sensor_i2c0_pin_reset);
-    sensor_i2c_init(SYS_I2C1, sensor_i2c1_pin_reset);
-    sensor_i2c_init(SYS_I2C2, sensor_i2c2_pin_reset);
-    sensor_i2c_init(SYS_I2C3, sensor_i2c3_pin_reset);
+    /* move callback in sasos as default, 如果sasos里的函数后期调试中有需要改的，可以外部修改callback debug. sensor_i2c0_pin_reset */
+    sensor_i2c_init(SYS_I2C0, NULL, NULL);
+    sensor_i2c_init(SYS_I2C1, NULL, NULL);
+    sensor_i2c_init(SYS_I2C2, NULL, NULL);
+    sensor_i2c_init(SYS_I2C3, NULL, NULL);
+
 #elif defined USE_CRANEW_SPORT
     sensor_i2c_init(HS0_I2C);
     sensor_i2c_init(HS3_I2C);
@@ -1993,8 +2004,6 @@ int32_t sensor_run_loop_init(void)
 
     /* 整个系统生命周期只能调用一次 */
     sensor_i2c_dev_all_init();
-
-    sensor_i2c_ref_count_init();
 
     //libsensoralg_init_for_all_sensors();
     /*

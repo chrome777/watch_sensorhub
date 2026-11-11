@@ -295,7 +295,7 @@ static bool pah_815x_factory_test_led_light_leakage(uint32_t *touch, uint16_t *a
                 adc_value_off = adc_buf[j + 4];
                 adc_data[j + 4] = adc_value_off;
                 if (Light_Leak_Spec[j][0]) {
-                    LOG_PRINT("CH %d ,(min ,value,max,off_value,off_value_max)= ( %d ,%d , %d ,%d ,%d ) \n", j, Light_Leak_Spec[j][1], adc_value, Light_Leak_Spec[j][2], adc_value_off, Light_Leak_Spec[j][3]);
+                    DEBUG_PRINT("CH %d ,(min ,value,max,off_value,off_value_max)= ( %d ,%d , %d ,%d ,%d ) \n", j, Light_Leak_Spec[j][1], adc_value, Light_Leak_Spec[j][2], adc_value_off, Light_Leak_Spec[j][3]);
                     if ((adc_value > Light_Leak_Spec[j][2]) || (adc_value < Light_Leak_Spec[j][1]) || (adc_value_off > Light_Leak_Spec[j][3])) {
                         verify_result = false;
                     }
@@ -306,7 +306,7 @@ static bool pah_815x_factory_test_led_light_leakage(uint32_t *touch, uint16_t *a
         }while (!check_bit);
     }
     *touch = touch_value;
-    LOG_PRINT("CH T ,(min ,value,max)= ( %d ,%d , %d) \n", Light_Leak_Spec[4][1], *touch, Light_Leak_Spec[4][2]);
+    DEBUG_PRINT("CH T ,(min ,value,max)= ( %d ,%d , %d) \n", Light_Leak_Spec[4][1], *touch, Light_Leak_Spec[4][2]);
     if ((*touch > Light_Leak_Spec[4][2]) || (*touch < Light_Leak_Spec[4][1])) {
         verify_result = false;
     }
@@ -537,13 +537,13 @@ int demo_factory_mode(pah_815x_factory_test_e test_mode, uint8_t expo_ch_a, uint
             }
             break;
         case Light_Leak_Test:
-            LOG_PRINT("//----Light_Leak_Test----// \n");
+            DEBUG_PRINT("//----Light_Leak_Test----// \n");
             verify_result = pah_815x_factory_test_led_light_leakage(&touch, adc_data);
             if (verify_result) {
-                LOG_PRINT("TEST Pass \n");
+                DEBUG_PRINT("TEST Pass \n");
             }
             else {
-                LOG_PRINT("TEST Fail \n\n");
+                DEBUG_PRINT("TEST Fail \n\n");
             }
             break;
         case Power_Noise_Test:

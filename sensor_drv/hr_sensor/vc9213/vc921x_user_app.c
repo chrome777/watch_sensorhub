@@ -788,6 +788,8 @@ void vc921x_usr_get_sample_data(Vc921xAlgoDataTypeDef *data, unsigned char heart
 #endif
 }
 
+extern void vc921x_send_orginal_data(vcare_ppg_device_t *pdev, gsensor_axes *pgsensor, unsigned char ppgsize);
+
 /****************************************************************************
  * @description: 中断事件处理事件
  * @param {unsigned char} heart_algo_mode
@@ -813,12 +815,12 @@ void vc921x_usr_process_device_handler(Vc921xAlgoDataTypeDef *data)
 			{
 				vc921x_dev.heart_rate = vc921x_heart_rate_calculate(&vc921x_dev, 0);
 				set_hr_result(vc921x_dev.heart_rate);
-				//vc921x_send_orginal_data(&vc921x_dev, &vc921x_gsensor_data, ppg_num);
+				vc921x_send_orginal_data(&vc921x_dev, &vc921x_gsensor_data, ppg_num);
 			}
 			else
 			{
 				vc921x_dev.heart_rate = 0;
-				//vc921x_send_orginal_data(&vc921x_dev, &vc921x_gsensor_data, (ppg_num?ppg_num:1) );
+				vc921x_send_orginal_data(&vc921x_dev, &vc921x_gsensor_data, (ppg_num?ppg_num:1) );
 				Algo_Init();
 #ifdef HRV_Switch_control
 				if (get_working_device() == TAG_HRV || get_working_device() == TAG_PRESSURE || get_working_device() == TAG_RRI) {
@@ -836,7 +838,7 @@ void vc921x_usr_process_device_handler(Vc921xAlgoDataTypeDef *data)
 			{
 				vc921x_dev.spo2 = vc921x_spo2_calculate(&vc921x_dev, 1, 0);
 				set_spo2_result(vc921x_dev.spo2);
-				//vc921x_send_orginal_data(&vc921x_dev, &vc921x_gsensor_data, ppg_num);
+				vc921x_send_orginal_data(&vc921x_dev, &vc921x_gsensor_data, ppg_num);
 			}
 			else
 			{
@@ -858,12 +860,12 @@ void vc921x_usr_process_device_handler(Vc921xAlgoDataTypeDef *data)
 			{
 				vc921x_dev.heart_rate = vc921x_heart_rate_calculate(&vc921x_dev, 0);
 				set_hr_result(vc921x_dev.heart_rate);
-				//vc921x_send_orginal_data(&vc921x_dev, &vc921x_gsensor_data, ppg_num);
+				vc921x_send_orginal_data(&vc921x_dev, &vc921x_gsensor_data, ppg_num);
 			}
 			else
 			{
 				vc921x_dev.heart_rate = 0;
-				//vc921x_send_orginal_data(&vc921x_dev, &vc921x_gsensor_data, (ppg_num?ppg_num:1) );
+				vc921x_send_orginal_data(&vc921x_dev, &vc921x_gsensor_data, (ppg_num?ppg_num:1) );
 				Algo_Init();
 #ifdef HRV_Switch_control
 				HRVStartInit();
@@ -904,7 +906,7 @@ void vc921x_usr_process_device_handler(Vc921xAlgoDataTypeDef *data)
 		{
 			if (WEAR_STA_HOLD == vc921x_dev.wear)
 			{ /*wear is hold,call_algo_func*/
-				//vc921x_send_orginal_data(&vc921x_dev, &vc921x_gsensor_data, ppg_num);
+				vc921x_send_orginal_data(&vc921x_dev, &vc921x_gsensor_data, ppg_num);
 			}
 			else
 			{ /*wear is drop,clear_algo_data*/
@@ -947,7 +949,7 @@ void vc921x_usr_process_device_handler(Vc921xAlgoDataTypeDef *data)
 			{
 				vc921x_dev.heart_rate = vc921x_heart_rate_calculate(&vc921x_dev, 0);
 				vc921x_dev.spo2 = vc921x_spo2_calculate(&vc921x_dev, 1, 2);
-				//vc921x_send_orginal_data(&vc921x_dev, &vc921x_gsensor_data, ppg_num);
+				vc921x_send_orginal_data(&vc921x_dev, &vc921x_gsensor_data, ppg_num);
 			}
 			else
 			{

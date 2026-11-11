@@ -120,7 +120,7 @@ struct inv_imu_device {
                                                                                                inv_imu_get_data_from_fifo (if FIFO is used)
                                                                                                inv_imu_get_data_from_registers (if FIFO isn't used)
                                                                                                May be NULL if above API are not used by application */
-    uint8_t fifo_data[FIFO_MIRRORING_SIZE] __attribute__((aligned(__DMA_ALIGNED_LINE_SIZE)));                                                 /**< FIFO mirroring memory area */
+    DECLARE_CACHELINE_BUFFER(fifo_data, FIFO_MIRRORING_SIZE);                               /**< FIFO mirroring memory area */
     uint8_t dmp_is_on;                                                                      /**< DMP started status */
     uint8_t endianness_data;                                                                /**< Data endianness configuration */
     uint8_t fifo_highres_enabled;                                                           /**< Highres mode configuration */

@@ -7,6 +7,7 @@
 #endif
 #ifdef USE_HR_SENSOR_PAH8151HU
 #include "pah8151hu.h"
+#include "pah_815x_factory_test_v1.h"
 #endif
 #ifdef USE_HR_SENSOR_HRS3300
 #include "hrs3300/hrs330x.h"
@@ -251,6 +252,9 @@ static SensorDevice *cali_sensor_arr[] = {
 };
 
 static SensorDevice *leak_sensor_arr[] = {
+#ifdef USE_HR_SENSOR_PAH8151HU
+    &pah8151hu_leak,
+#endif
 #ifdef USE_HR_SENSOR_VC9213
     &vc9213_leak,
 #endif
@@ -569,3 +573,29 @@ uint8_t get_hr_sensor_log_on(void)
 {
     return hr_sensor_log_on;
 }
+
+void execute_sensor_factory_test(uint32_t type)
+{
+#ifdef USE_HR_SENSOR_PAH8151HU
+    uint32_t factory_mode;    //high 16bit: sensor type; low 16bit: test type.
+    SensorDevice *dev = NULL;
+
+    switch (type) {
+        case AsrHrLeakTest:
+            factory_mode = (Light_Leak_Test | (type << 16));
+            dev = get_sensor_device(TAG_HR_LEAK);
+            break;
+        case AsrHrIrTest:
+        case AsrHrBioTest:
+            break;
+        default:
+            SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "%s unknown sensor type:%d.",__func__, type);
+            break;
+    }
+
+    if (dev) {
+        sensor_control(dev, SENSOR_CTRL_LAB_TEST_MODE, &factory_mode);
+    }
+#endif
+}
+

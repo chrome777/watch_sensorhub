@@ -63,6 +63,7 @@ typedef enum {
     SENSORHUB_RPC_SET_WEAR_CHECK_ENABLE,            /* 46 */
     SENSORHUB_RPC_SYNC_ACTIVITY_RECOGNIZER_ENABLE,  /* 47 */
     SENSORHUB_RPC_SYNC_AMBIENT_MODE_ENABLE,         /* 48 */
+    SENSORHUB_RPC_SET_HEART_ABNORMAL_PARAM,         /* 49 */
 
     /* RPC client */
     SENSORHUB_RPC_MIDDLE        = 128,
@@ -79,6 +80,7 @@ typedef enum {
     SENSORHUB_RPC_SLEEP_DATA_TRANS,                 /* 138 */
     SENSORHUB_RPC_SEND_INPUT_DATA_TYPE,             /* 139 */
     SENSORHUB_RPC_SEND_AG_RAW_DATA_TYPE,            /* 140 */
+    SENSORHUB_RPC_SEND_HEART_ABNORMAL_DATA,         /* 141 */
     /* Add new function id here */
     //SENSORHUB_RPC_MAX
 } rpc_shub_function_id_t;
@@ -154,6 +156,12 @@ typedef struct {
         /* power set*/
         struct {
             uint32_t on;
+        };
+
+        /* heart abnormal data */
+        struct {
+            uint32_t timestamp;
+            uint32_t abnormal_data;
         };
     };
 } rpc_shub_ctrl_info_t;

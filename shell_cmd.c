@@ -116,7 +116,7 @@ static int OsShellCmdLog(int argc, char **argv)
 
     cmd = argv[1];
     value = argv[2];
-
+#ifdef CONFIG_HR
     if (strcmp(cmd, "hr_sensor") == 0) {
         if (strcmp(value, "on") == 0) {
             set_hr_sensor_log_on(1);
@@ -131,7 +131,9 @@ static int OsShellCmdLog(int argc, char **argv)
         /* log set_level 400 使能所有log debug log会被打印
          * log set_level 300 使能error info warn log 默认设置
         */
-    } else if (strcmp(cmd, "set_level") == 0){
+    } else
+#endif
+    if (strcmp(cmd, "set_level") == 0){
         set_sensor_log_level(strtol(argv[2], &endptr, 10));
     }else {
         printf("unknown command: %s\n\n", cmd);

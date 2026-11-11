@@ -256,7 +256,7 @@ static void process_cap_fifo_data_read()
     int32_t cap_ref_sum = 0;
     int32_t cap_comp_sum = 0;
 
-    uint8_t buffer[256] __attribute__ ((aligned(32)));
+    DECLARE_CACHELINE_BUFFER(buffer, 256);
 
     pah_815x_comm_write(0x7f, 0x02);
     pah_815x_comm_burstread(0x37, (uint8_t *)&data_num, 2);

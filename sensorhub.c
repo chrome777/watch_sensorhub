@@ -254,7 +254,7 @@ void sensor_item_exec_callback(Sensor_Item *item)
     }
 
     data_size = r_count * sizeof(struct sensor_dat_point_t) + sizeof(SensorType);
-    r_buf = (char *)malloc(data_size);
+    r_buf = (char *)memalign(CACHELINE_SIZE, CACHELINE_ALIGN_UP(data_size));
     if (!r_buf) {
         sensor_release_mutex(&item->mutex);
         return;
@@ -267,11 +267,21 @@ void sensor_item_exec_callback(Sensor_Item *item)
 #ifdef SENSOR_HUB_APP
 #ifdef USE_CONFIG_24H_MONITOR
             if (judge_sensor_type_is_24h(node->type)) {
+
+                /*
+                 * USE_CONFIG_24H_MONITOR, 是把mcu侧的心率24小时监控的逻辑代码从mcu搬移到sensorhub内
+                 * 原来的mcu订阅心率。都是有mcu的callback函数，现在mcu的订阅心率和mcu的心率数据从callback都改成了sensorhub本地实现。所以不需要发rpc给mcu了
+                 * 所以这里变成sensorhub，直接调用node->callback(sensorhub的函数)
+                 * sensorhub_rpc_send_data
+                 */
                 node->callback(r_buf, r_count, NULL);
             }
             else
 #endif
             {
+                /*
+                 * sensorhub_rpc_send_data指给mcu订阅sensor的接口使用，因为mcu收到消息以后，mcu要调用自己注册的node->callback函数，这个函数是mcu的函数。
+                 */
                 sensorhub_rpc_send_data(item->type, r_count, r_buf, data_size, (void *)node->callback);
             }
 #else
@@ -634,7 +644,7 @@ void sensor_type_convert_to_sensor_tag(SensorType type, SensorTag *tag)
         case AsrWakeup:
             *tag = TAG_WAKEUP;
             break;
-
+#ifdef CONFIG_HR
         case LowLatencyOffBody:
             *tag = TAG_OFFBODY;
             break;
@@ -726,6 +736,7 @@ void sensor_type_convert_to_sensor_tag(SensorType type, SensorTag *tag)
             *tag = TAG_COMBINE;
             *(tag + 1) = TAG_PPG_ACCEL_SELECT;
             break;
+#endif
         case AsrCompass:
             *tag = TAG_MAG;
             *(tag + 1) = TAG_ACCEL;
@@ -1486,6 +1497,11 @@ void sensorhub_handle_event_type(uint32_t local_event, uint32_t value)
         case EVENT_SENSORHUB_DEINIT_ALGO:
             sensor_algo_clean_up_func(value);
             break;
+#ifdef CONFIG_HR
+        case EVENT_SENSORHUB_EXECUTE_FACTORY_TEST:
+            execute_sensor_factory_test(value);
+            break;
+#endif
 #ifdef SENSOR_RAW_DATA_SAVE_ENABLE
         case EVENT_SENSORHUB_AG_RAW_DATA_OP:
             start_or_end_sensor_raw_data_save(value);
@@ -1934,7 +1950,7 @@ void save_dataset_buf_and_change_mode(DATA_TYPE dat_type, SensorType sensortype,
     uint32_t read_size = circular_dataset_avail(&cir_dataset[dat_type]);
     uint32_t data_size = cir_dataset[dat_type].data_size * read_size;
 
-    char *dummy_buf = (char *)malloc(data_size);
+    char *dummy_buf = (char *)memalign(CACHELINE_SIZE, CACHELINE_ALIGN_UP(data_size));
 
     if (!dummy_buf) {
         return;
@@ -2075,13 +2091,16 @@ void sensor_raw_data_save_buf(uint64_t utc_time, uint64_t timestamp, uint32_t ty
         return;
 
     if (raw_data_index < raw_data_buf_len) {
-        //printf("[AG] %llu %llu %lu %f %f %f\n", utc_time, timestamp, type, x, y, z);
         // 传感器类型需要对应安卓标准协议规定的类型
         if (type == SENSOR_TYPE_ACCELEROMETER) {
-             type = 1;
+            type = 1;
         }
         else if (type == SENSOR_TYPE_GYROSCOPE) {
-             type = 4;
+            type = 4;
+        }
+        else {
+            SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "%llu %llu %lu %f %f %f data type error!\n", utc_time, timestamp, type, x, y, z);
+            return;
         }
         sensor_raw_data_t sensor_raw_data = {utc_time, timestamp, type, x, y, z};
         raw_data_buf[raw_data_index] = sensor_raw_data;
@@ -2100,14 +2119,16 @@ void start_or_end_sensor_raw_data_save(uint32_t dummy_setting)
     if (setting == NULL)
         return;
 
-    printf("%s[%d] [%lu %u %u %u] -> [%lu %u %u %u]\n", __func__, __LINE__,
+    printf("%s[%d] [%lu %u %u %u %u] -> [%lu %u %u %u %u]\n", __func__, __LINE__,
                                                raw_data_setting.enable,
                                                raw_data_setting.raw_data_type,
                                                raw_data_setting.raw_data_rate,
+                                               raw_data_setting.raw_data_len,
                                                raw_data_setting.data_path,
                                                setting->enable,
                                                setting->raw_data_type,
                                                setting->raw_data_rate,
+                                               setting->raw_data_len,
                                                setting->data_path);
 
     if (setting->enable) {
@@ -2115,23 +2136,24 @@ void start_or_end_sensor_raw_data_save(uint32_t dummy_setting)
             /**
              * 如果当前buf为NULL，并且enable为1，说明此时处于未分配内存的状态
              * 需要根据最新设置决策出buf len并malloc空间用于后续暂存数据
+             * example:
+             * setting->raw_data_len设置为1, 3axis数据每次中断来1组数据就上报ap, 6axis数据每次中断来2组数据就上报ap
              */
             if (setting->data_path == DATA_PATH_BLE_DIRECT) {
-                /**
-                 * 由于fifo_wm设置为1
-                 * 3axis数据每次中断来1组数据就上报ap, 6axis数据每次中断来2组数据就上报ap
-                 */
                 if (setting->raw_data_type) {
-                    raw_data_buf_len = 2;
+                    raw_data_buf_len = 2 * setting->raw_data_len;
                 } else {
-                    raw_data_buf_len = 1;
+                    raw_data_buf_len = setting->raw_data_len;
                 }
             } else {
-                /* 存文件后台上传的场景允许一定的延迟上报，降低唤醒ap的频率 */
-                raw_data_buf_len = RAW_DATA_BUF_LEN_FOR_FILE_UPLOAD;
+                if (setting->raw_data_type) {
+                    raw_data_buf_len = 2 * RAW_DATA_BUF_LEN;
+                } else {
+                    raw_data_buf_len = RAW_DATA_BUF_LEN;
+                }
             }
             printf("%s[%d] raw_data_buf_len %u \n", __func__, __LINE__, raw_data_buf_len);
-            raw_data_buf = (sensor_raw_data_t *)malloc(raw_data_buf_len * sizeof(sensor_raw_data_t));
+            raw_data_buf = (sensor_raw_data_t *)memalign(CACHELINE_SIZE, CACHELINE_ALIGN_UP(raw_data_buf_len * sizeof(sensor_raw_data_t)));
             reset_raw_data_buf();
         }
         memcpy(&raw_data_setting, setting, sizeof(raw_data_setting_t));

@@ -59,6 +59,7 @@ static tsrb_t activity_rb;
 static struct sensor_dat_point_t activity_data;
 static SensorDevice *local_dev;
 activity_recognizer_algo_context_t activity_recognizer_context;
+static uint32_t current_motion_state;
 
 static const sleep_algo_type_t DEFAULT_SLEEP_ALGO =
 #if SLEEP_USE_V3_ALGO
@@ -95,6 +96,27 @@ void close_rri()
     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "%s cccc close rri\n", __func__);
 }
 
+static void set_motion_state(uint32_t state)
+{
+    current_motion_state = state;
+}
+
+bool is_static_motion_state(void)
+{
+    bool ret = false;
+
+    if (current_motion_state == ACTIVITY_TYPE_IDLE       ||
+        current_motion_state == ACTIVITY_TYPE_STATIC     ||
+        current_motion_state == ACTIVITY_TYPE_AWAKE      ||
+        current_motion_state == ACTIVITY_TYPE_REM        ||
+        current_motion_state == ACTIVITY_TYPE_LIGHTSLEEP ||
+        current_motion_state == ACTIVITY_TYPE_DEEPSLEEP) {
+        ret = true;
+    }
+
+    return ret;
+}
+
 void sensor_algo_activity_recognizer_callback(activity_rec_res_t *algoresult)
 {
     Sensor_Item *item = NULL;
@@ -104,6 +126,7 @@ void sensor_algo_activity_recognizer_callback(activity_rec_res_t *algoresult)
     activity_data.axis = SingleAxisSensorEvent;
     uint32_t activity_state = (uint32_t)algoresult->type;
     activity_data.fdata = (float)activity_state;
+    set_motion_state(activity_state);
 
 #ifdef CONFIG_ALG_SLEEP_INTEGRATION
     ret = wt_update_motion_state(&activity_data);

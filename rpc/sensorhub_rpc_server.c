@@ -12,6 +12,7 @@
 #include "sensor_algo_api.h"
 #include "sensor_fall_detection_api.h"
 #include "barometric_sensor_list.h"
+#include "hr_sensor_list.h"
 #ifdef USE_CONFIG_24H_MONITOR
 #include "sensorhub_24h_task.h"
 #include "sensorhub_task.h"
@@ -466,7 +467,11 @@ static void rpc_response_handle(const rpc_request_t *request)
             }
 #endif
             ret = sensorhub_request_sensor_type(request_info, &req_handle);
-
+#ifdef USE_CONFIG_24H_MONITOR
+            if (ret && request_info->type != Asr24hMonitor) {
+                hr_sensor_24h_handle(false, request_info->type, request_info->period, p, reply);
+            }
+#endif
             count = get_need_sensor_tag_count(request_info->type);
 
             sensor_type_convert_to_sensor_tag(request_info->type, tag);
@@ -477,6 +482,12 @@ static void rpc_response_handle(const rpc_request_t *request)
                     sensor_control(dev, SENSOR_CTRL_GET_POWER_INFO, &status_info[i]);
                 }
             }
+#ifdef CONFIG_HR
+            if (!ret && get_hr_sensor_model(HR_SENSOR_PAH8151HU)) {
+                if (request_info->type == AsrHrLeakTest) {
+                    send_event_to_sensorhub(EVENT_SENSORHUB_EXECUTE_FACTORY_TEST, request_info->type);
+                }
+            }
 
             if (tag[0] == TAG_OFFBODY && request_info->period == 0 && request_info->user_data) {
                 dev = get_sensor_device(TAG_OFFBODY);
@@ -484,7 +495,7 @@ static void rpc_response_handle(const rpc_request_t *request)
                     sensor_control(dev, SENSOR_CTRL_WEAR_CHECK, &status_info[0].wear_status);
                 }
             }
-
+#endif
             /* The reply data includes: return value, data of out_buf, out_size */
             p->sensor_info.req_handle = (uint32_t)req_handle;
             p->sensor_info.count = count;
@@ -516,6 +527,7 @@ static void rpc_response_handle(const rpc_request_t *request)
             p->sensor_info.func_ret = ret;
             reply->reply_data.size = sizeof(rpc_shub_reply_data_t);
             break;
+#ifdef CONFIG_HR
         case SENSORHUB_RPC_REQUEST_WEAR_STATUS:
             p->common_info.status = (uint32_t)wear_check_by_hr_check();
             p->common_info.func_ret = 0;
@@ -531,6 +543,13 @@ static void rpc_response_handle(const rpc_request_t *request)
             SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "set wear check flag = %d\n", common_info->status);
             set_wear_check_enable_flag((uint8_t)common_info->status);
             break;
+        case SENSORHUB_RPC_REQUEST_SUPPORT_MODE:
+            ctrl_info = (rpc_shub_ctrl_info_t *)(request->in_data);
+            p->common_info.status = (uint32_t)get_sensor_support_mode(ctrl_info->tag);
+            p->common_info.func_ret = 0;
+            reply->reply_data.size = sizeof(rpc_shub_reply_data_t);
+            break;
+#endif
         case SENSORHUB_RPC_SEND_CALIBRATION_DATA:
             ctrl_info = (rpc_shub_ctrl_info_t *)(request->in_data);
             if (ctrl_info->calibration_data) {
@@ -687,12 +706,6 @@ static void rpc_response_handle(const rpc_request_t *request)
             p->func_ret = ret;
             reply->reply_data.size = sizeof(int);
             break;
-        case SENSORHUB_RPC_REQUEST_SUPPORT_MODE:
-            ctrl_info = (rpc_shub_ctrl_info_t *)(request->in_data);
-            p->common_info.status = (uint32_t)get_sensor_support_mode(ctrl_info->tag);
-            p->common_info.func_ret = 0;
-            reply->reply_data.size = sizeof(rpc_shub_reply_data_t);
-            break;
         case SENSORHUB_RPC_SYNC_BODY_INFO:
             rpc_body_info = (rpc_shub_body_info_t *)(request->in_data);
             sensor_update_body_info_to_sensorhub(&(rpc_body_info->body_info));
@@ -720,6 +733,11 @@ static void rpc_response_handle(const rpc_request_t *request)
 #endif
             break;
 #ifdef USE_CONFIG_24H_MONITOR
+        case SENSORHUB_RPC_SET_HEART_ABNORMAL_PARAM:
+            ctrl_info = (rpc_shub_ctrl_info_t *)(request->in_data);
+            invalidate_dcache_range(ctrl_info->data, ctrl_info->size);
+            set_abnormal_param(ctrl_info->tag, ctrl_info->data, ctrl_info->size);
+            break;
         case SENSORHUB_RPC_SET_24H_ATTRIBUTE:
             sensor_24h_info = (rpc_shub_24h_info_t *)(request->in_data);
             type = sensor_24h_info->type;

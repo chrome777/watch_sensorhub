@@ -50,7 +50,7 @@ static gsensor_support_hardware_info_t lsm6dso_hardware_info = {
 
 #ifndef GSENSOR_DMA_BUF_USE_STACK_MEMORY_REGION
 #define ACC_BUF_LEN       LSM6DSO_FIFO_MAX * 7  /* 一组原始数据占用7个字节 */
-static uint8_t raw_buf[ACC_BUF_LEN] __attribute__((aligned(32)));
+static DECLARE_CACHELINE_BUFFER(raw_buf, ACC_BUF_LEN);
 #endif
 
 gsensor_support_hardware_info_t *get_lsm6dso_hardware_info(void)
@@ -164,8 +164,7 @@ static uint32_t lsm6so_fifo_read(SensorDevice *dev)
      */
     int data_size = data_number * sizeof(lsm6dso_fifo_data_t);
 #ifdef GSENSOR_DMA_BUF_USE_STACK_MEMORY_REGION
-    int buf_size = round_up(data_size, __DMA_ALIGNED_LINE_SIZE);
-    uint8_t raw_buf[buf_size] __attribute__((aligned(32))); /* byte0:tag byte1 -byte7 is x, y, z data */
+    DECLARE_CACHELINE_BUFFER(raw_buf, data_size);
 #endif
     lsm6dso_fifo_data_t *data_p = (lsm6dso_fifo_data_t *)raw_buf;
 

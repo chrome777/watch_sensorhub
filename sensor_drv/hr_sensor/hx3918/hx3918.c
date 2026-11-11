@@ -460,7 +460,7 @@ uint16_t hx3918_read_fifo_data(int32_t *buf, uint8_t phase_num, uint8_t sig)
     uint16_t fifo_read_bytes = 0;
     uint16_t fifo_out_length = 0;
     uint16_t fifo_out_count = 0;
-    uint8_t fifo_data_buf[round_up(200, __DMA_ALIGNED_LINE_SIZE)] __attribute__ ((aligned(32))) = {0};
+    DECLARE_CACHELINE_BUFFER(fifo_data_buf, 200) = {0};
 
     hx3918_read_reg(0x40, &data_len); // ericy 230529
     fifo_data_length = data_len;

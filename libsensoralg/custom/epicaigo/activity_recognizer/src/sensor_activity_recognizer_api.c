@@ -19,6 +19,7 @@ static activity_recognizer_algo_context_t activity_recognizer_context;
 //epi算法需要的空间
 static char ctx_buffer[4096];
 static SleepAlgoContext *ctx = NULL;
+static uint32_t current_motion_state;
 
 #ifdef SLEEP_INPUT_DATA_SAVE_ENABLE
 typedef struct __attribute__((packed)) {
@@ -97,6 +98,27 @@ static void end_input_data_save(void)
 }
 #endif
 
+static void set_motion_state(uint32_t state)
+{
+    current_motion_state = state;
+}
+
+bool is_static_motion_state(void)
+{
+    bool ret = false;
+
+    if (current_motion_state == ACTIVITY_TYPE_IDLE       ||
+        current_motion_state == ACTIVITY_TYPE_STATIC     ||
+        current_motion_state == ACTIVITY_TYPE_AWAKE      ||
+        current_motion_state == ACTIVITY_TYPE_REM        ||
+        current_motion_state == ACTIVITY_TYPE_LIGHTSLEEP ||
+        current_motion_state == ACTIVITY_TYPE_DEEPSLEEP) {
+        ret = true;
+    }
+
+    return ret;
+}
+
 static sensor_algo_activity_recognizer_external_ops_t activity_recognizer_external_ops;
 
 static void sensor_algo_activity_recognizer_handle_sleep_rri_event(uint32_t value)
@@ -140,6 +162,7 @@ static void sensor_algo_activity_recognizer_callback(activity_rec_res_t *algores
 
     activity_data.axis = SingleAxisSensorEvent;
     activity_data.fdata = (uint8_t)algoresult->type;
+    set_motion_state((uint32_t)algoresult->type);
 
 #ifdef CONFIG_ALG_SLEEP_INTEGRATION
     ret = wt_update_motion_state(&activity_data);

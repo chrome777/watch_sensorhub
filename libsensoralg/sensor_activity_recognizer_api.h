@@ -23,6 +23,7 @@ void sensor_algo_activity_set_sleep_peak_detection_threshold(SensorType type, fl
 bool get_sensor_algo_activity_recognizer_is_sleeping(void);
 void open_rri();
 void close_rri();
+bool is_static_motion_state(void);
 #ifdef __cplusplus
 }
 #endif

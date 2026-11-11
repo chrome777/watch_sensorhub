@@ -12109,8 +12109,8 @@ int32_t lsm6dsox_all_sources_get(stmdev_ctx_t *ctx,
     lsm6dsox_tap_src_t tap_src;
     lsm6dsox_d6d_src_t d6d_src;
     lsm6dsox_ctrl5_c_t ctrl5_c;
-    uint8_t reg[I2C_DMA_MIN_BUF_SIZE] __attribute__((aligned(32)));
     int reg_size = 12;
+    DECLARE_CACHELINE_BUFFER(reg, reg_size);
     int32_t ret;
 
     ret = lsm6dsox_read_reg(ctx, LSM6DSOX_CTRL5_C, (uint8_t *)&ctrl5_c, 1);
@@ -12245,8 +12245,8 @@ int32_t lsm6dsox_mode_set(stmdev_ctx_t *ctx, stmdev_ctx_t *aux_ctx,
     uint8_t xl_ulp_en;
     uint8_t odr_gy;
     uint8_t odr_xl;
-    uint8_t reg[I2C_DMA_MIN_BUF_SIZE] __attribute__((aligned(32)));
     int reg_size = 8;
+    DECLARE_CACHELINE_BUFFER(reg, reg_size);
     int32_t ret;
 
     ret = 0;

@@ -23,14 +23,8 @@
 #define KX122_SELFTEST_Z_MIN_MG            200
 #define KX122_SELFTEST_MAX_MG              750
 #define KX122_FIFO_SAMPLE_BYTES            6
-#ifndef KX122_DMA_ALIGNMENT
-#define KX122_DMA_ALIGNMENT                __DMA_ALIGNED_LINE_SIZE
-#endif
 #define KX122_FIFO_RAW_BYTES               \
     (KX122_FIFO_MAX * KX122_FIFO_SAMPLE_BYTES)
-#define KX122_FIFO_RAW_BUF_SIZE            \
-    (((KX122_FIFO_RAW_BYTES + KX122_DMA_ALIGNMENT - 1) / \
-      KX122_DMA_ALIGNMENT) * KX122_DMA_ALIGNMENT)
 
 typedef union {
     int16_t i16bit[3];
@@ -48,8 +42,7 @@ typedef struct {
     bool valid;
     bool consumed;
     uint16_t samples;
-    uint8_t raw[KX122_FIFO_RAW_BUF_SIZE]
-        __attribute__((aligned(KX122_DMA_ALIGNMENT)));
+    DECLARE_CACHELINE_BUFFER(raw, KX122_FIFO_RAW_BYTES);
 } kx122_fifo_snapshot_t;
 
 static kx122_runtime_t kx122_runtime = {

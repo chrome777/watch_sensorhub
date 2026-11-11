@@ -391,7 +391,7 @@ pah_ret pah_815x_hal_read_ppg_fifo(pah_plat *plat, uint8_t *buffer, size_t buffe
     size_t total_read_size = 0;
     size_t max_read_size = 0;
     size_t fifo_index = 0;
-    uint8_t tmp_buffer[PPG_SAMPLE_POINTS] __attribute__ ((aligned(32)));
+    DECLARE_CACHELINE_BUFFER(tmp_buffer, PPG_SAMPLE_POINTS);
 
     /* Determine read sample number which is limit by buffer size */
     allow_sample_num = (uint16_t)(buffer_size / sample_size);

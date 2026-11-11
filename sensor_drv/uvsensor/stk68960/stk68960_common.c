@@ -312,7 +312,7 @@ int32_t stk68960_wait_data_ready(uint32_t timeout_ms)
 
 int32_t stk68960_read_all_raw(stk68960_raw_data_t *raw)
 {
-    uint8_t buf[I2C_DMA_MIN_BUF_SIZE] __attribute__((aligned(__DMA_ALIGNED_LINE_SIZE)));
+    DECLARE_CACHELINE_BUFFER(buf, CACHELINE_SIZE);
 
     if (!raw) {
         return IOT_ERR_S_FAILURE;

@@ -44,6 +44,7 @@ typedef enum  {
     FALCON_SENSORHUB_24H_WORK,
     FALCON_SENSORHUB_24H_RELEASE,
     FALCON_SENSORHUB_SLEEP_RRI,
+    FALCON_SENSORHUB_SET_24H_PERIOD,
 } FalconSensorhub24TaskCmd;
 
 sensor_24h_t get_work_flag_queue(void);
@@ -77,6 +78,10 @@ void set_24h_monitor_timeout(sensor_24h_t type, uint32_t timeout);
 void set_foreground_sensorhub_start(sensor_24h_t type_24h);
 void set_foreground_sensorhub_release(sensor_24h_t type_24h);
 void set_24h_monitor_attribute(sensor_24h_t type, shub_24h_monitor_attribute_event_t event, uint32_t value);
+uint32_t get_heart_rate_24h_period(void);
+uint32_t get_oxygen_24h_period(void);
+uint32_t get_blood_pressure_24h_period(void);
+uint32_t get_rr_24h_period(void);
 
 sensor_24h_t sensor_type_convert_to_24_type(SensorType sensor_type);
 void disable_24h_sensorhub_detect(sensor_24h_type_t type_24h);
@@ -85,6 +90,7 @@ sample_mode_t get_heart_rate_sample_mode(void);
 void set_ppg_measure_highest(uint8_t highest);
 
 void lasting_24h_timer_handle_sleep_rri_event(uint32_t value);
+void lasting_24h_task_send_event(uint16_t cmd, void *param);
 
 int hr_sensor_24h_handle(bool on, SensorType type, int period, rpc_shub_reply_data_t *p, rpc_reply_t *reply);
 

@@ -10,8 +10,8 @@ static int mspc870w_load_otp_once(void)
     static uint8_t mspc870w_otp_cfg_already = 0;
 
     int ret;
-    uint8_t otp_data[I2C_DMA_MIN_BUF_SIZE] __attribute__((aligned(32)));
     int otp_data_size = 18;
+    DECLARE_CACHELINE_BUFFER(otp_data, otp_data_size);
 
     if (mspc870w_otp_cfg_already) {
         return IOT_ERR_SUCCESS;
@@ -127,7 +127,7 @@ static int32_t msp870w_fifo_read_data(SensorDevice *dev)
     uint64_t cur_time_ns = 0;
     uint8_t data_number = 0;
     uint8_t i;
-    uint8_t buf[5 * MSP870W_MAX_FIFO_LEN] __attribute__((aligned(32))); /* fifo的数据格式为 P0[23:16] P0[15:8] P0[7:0] T0[15:8] T0[7:0]*/
+    DECLARE_CACHELINE_BUFFER(buf, 5 * MSP870W_MAX_FIFO_LEN); /* fifo的数据格式为 P0[23:16] P0[15:8] P0[7:0] T0[15:8] T0[7:0]*/
     msp870w_fifo_data_t *data_p = NULL;
     uint32_t pressure_raw = 0;
     uint16_t temp_raw = 0;

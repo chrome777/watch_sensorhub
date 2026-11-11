@@ -15,8 +15,8 @@ static int msp110_set_power(SensorDevice *dev, uint8_t on)
 {
     (void)dev;
     int ret = IOT_ERR_SUCCESS;
-    uint8_t otp_data[I2C_DMA_MIN_BUF_SIZE] __attribute__((aligned(32)));
     int otp_data_size = 16;
+    DECLARE_CACHELINE_BUFFER(otp_data, otp_data_size);
 
     if (on) {
         barosensor_power_on(1);
@@ -111,7 +111,7 @@ static int32_t msp110_fifo_read_data(SensorDevice *dev)
     uint64_t cur_time_ns = 0;
     uint8_t data_number = 0;
     uint8_t i;
-    uint8_t buf[5 * MSP110_MAX_FIFO_LEN] __attribute__((aligned(32))); /* fifo的数据格式为 P0[23:16] P0[15:8] P0[7:0] T0[15:8] T0[7:0]*/
+    DECLARE_CACHELINE_BUFFER(buf, 5 * MSP110_MAX_FIFO_LEN); /* fifo的数据格式为 P0[23:16] P0[15:8] P0[7:0] T0[15:8] T0[7:0]*/
     msp110_fifo_data_t *data_p = NULL;
     uint32_t pressure_raw = 0;
     uint16_t temp_raw = 0;
@@ -388,14 +388,14 @@ error:
 /* sensor.c probe create mutex, invoke sensor->ops->init */
 static int32_t msp110_init(SensorDevice *dev)
 {
+    int32_t ret = 0;
+    uint8_t chip_id = 0;
+    int otp_data_size = 16;
+    DECLARE_CACHELINE_BUFFER(otp_data, otp_data_size);
+
     if (!dev) {
         goto error;
     }
-
-    int32_t ret = 0;
-    uint8_t chip_id = 0;
-    uint8_t otp_data[I2C_DMA_MIN_BUF_SIZE] __attribute__((aligned(32)));
-    int otp_data_size = 16;
 
     barosensor_power_on(1);//ldo9 set on
     SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_DEBUG, "mspc110 enter!");

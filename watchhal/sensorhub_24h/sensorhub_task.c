@@ -4,12 +4,15 @@
 #include "sensorhub_task.h"
 #include "sensorhub_24h_task.h"
 #include "heart.h"
+#include "heart_abnormal.h"
 #include "oxygen.h"
+#include "oxygen_abnormal.h"
 #include "hrv_service.h"
 #include "sensorhub_rpc_client.h"
 #if USE_LV_WATCH_BLOOD_PRESSURE
 #include "blood_pressure.h"
 #include "blood_pressure_common.h"
+#include "blood_pressure_abnormal.h"
 #endif
 #if USE_LV_WATCH_BLOOD_GLUCOSE
 #include "blood_glucose.h"
@@ -18,6 +21,7 @@
 #if USE_LV_WATCH_RR
 #include "rr.h"
 #include "rr_common.h"
+#include "rr_abnormal.h"
 #endif
 #if USE_LV_WATCH_HRV
 #include "hrv_24h.h"
@@ -358,6 +362,39 @@ void wt_send_all_oneday_sensor_data(void)
 #if defined(USE_HRV_ALGO) && (USE_LV_WATCH_HRV)
     wt_send_oneday_sensor_data(TAG_HRV);
 #endif
+}
+
+void set_abnormal_param(uint32_t tag, void *data, uint32_t size)
+{
+    switch (tag) {
+#ifdef USE_HR_ALGO
+        case TAG_HEART:
+            init_hr_abnormal_param(data, size);
+            break;
+#endif
+#ifdef USE_SPO2_ALGO
+        case TAG_SPO2:
+            init_spo2_abnormal_param(data, size);
+            break;
+#endif
+#if defined(USE_VP_ALGO) && (USE_LV_WATCH_BLOOD_PRESSURE)
+        case TAG_BP:
+            init_bp_abnormal_param(data, size);
+            break;
+#endif
+#if defined(USE_RR_ALGO) && (USE_LV_WATCH_RR)
+        case TAG_RR:
+            init_rr_abnormal_param(data, size);
+            break;
+#endif
+        default:
+            break;
+    }
+}
+
+void report_abnormal_data(uint32_t tag, uint32_t timestamp, uint32_t data)
+{
+    sensorhub_rpc_send_abnormal_data(tag, timestamp, data);
 }
 
 #endif

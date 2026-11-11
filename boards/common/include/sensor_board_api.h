@@ -10,15 +10,50 @@
 extern "C" {
 #endif
 
-#define __DMA_ALIGNED_ADDR_SIZE    32U
-#define __DMA_ALIGNED_LINE_SIZE    32U
-#define I2C_DMA_MIN_BUF_SIZE       __DMA_ALIGNED_LINE_SIZE
+
+/*
+ * eg: 保证buffer start 地址按cacheline对齐，size也按cacheline对齐
+ *
+    if (!IS_CACHELINE_ALIGNED(data)) {
+      printf("[%s] data = 0x%x is not cacheline aligned\!\n", __func__, data);
+      return -1;
+    }
+
+    typedef struct
+    {
+     uint32_t cmd;
+     uint32_t len;
+     uint8_t data[100];
+    } ipc_msg_t;
+
+    DECLARE_CACHELINE_BUFFER(tx_buffer, sizeof(ipc_msg_t) * 3) = {0}; //类似于 uint8_t fifo_data_buf[CACHELINE_ALIGN_UP(200)] __attribute__ ((aligned(CACHELINE_SIZE))) = {0};
+
+ *
+ * case1: dma 需要cacheline一致性，所以i2c dma buffer的起始地址和size都必须cacheline对齐， 32字节对齐
+ * case2：跨core收发数据，也需要需要cacheline一致性， 发方，必须把cache写到内存，收方必须从内存读到cache。跨core传递的buffer指针，其起始地址和size都必须cacheline对齐， 32字节对齐
+ */
+
+#define CACHELINE_SIZE             32U
+#define CACHELINE_ALIGN_MASK       (CACHELINE_SIZE - 1U)
+
+#define CACHELINE_ALIGN_UP(size) \
+            (((size) + CACHELINE_SIZE - 1U) & ~(CACHELINE_SIZE - 1U))
+
+#define IS_CACHELINE_ALIGNED(addr_or_size) \
+        ((((uintptr_t)(addr_or_size)) & CACHELINE_ALIGN_MASK) == 0U)
+
+
+#define DECLARE_CACHELINE_BUFFER(name, size)                     \
+    uint8_t name[CACHELINE_ALIGN_UP(size)]                       \
+        __attribute__((aligned(CACHELINE_SIZE)))
+
 
 #define round_boundary(value, boundary) \
     ((__typeof__(value))((boundary) - 1))
 
 #define round_up(value, boundary) \
     ((((value) - 1) | round_boundary(value, boundary)) + 1)
+
 
 #define SENSOR_MALLOC(a) malloc(a)
 #define SENSOR_FREE(a) \
@@ -78,10 +113,12 @@ int sensor_spi_read(sensor_spi_info_t *info, uint8_t reg_addr, uint8_t *data, un
 
 typedef void (*Sensor_Int_Handler)(void);
 
-void sensor_i2c_init(i2c_t dev, sasos_i2c_pin_reset_callback cb);
+void sensor_i2c_init(i2c_t dev, sasos_i2c_pin_reset_callback reset_cb,
+                     sasos_i2c_pin_set_level_callback set_level_cb);
 void sensor_i2c_reset(i2c_t dev);
 int sensor_i2c_write(i2c_t dev, uint8_t slave_addr, uint8_t reg_addr, uint8_t *data, unsigned int len);
 int sensor_i2c_read(i2c_t dev, uint8_t slave_addr, uint8_t reg_addr, uint8_t *data, unsigned int len);
+void sensor_i2c_pin_set_level(i2c_t dev, uint8_t pin_level);
 
 void sensor_mfp_config(uint8_t index, PullMode pull);
 void sensor_set_gpio_direction(unsigned int gpio_num, unsigned char direction);

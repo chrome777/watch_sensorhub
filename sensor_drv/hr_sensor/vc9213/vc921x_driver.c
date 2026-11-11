@@ -817,12 +817,12 @@ static void drv_work_init(vcare_ppg_device_t *pdev, int mode, unsigned short int
 	/* 血样模式配置不同的阈值 */
 	core921x_set_threshold_config(drv_info_handle->ppg_max_thval, drv_info_handle->ppg_min_thval);
 #if 1
-	unsigned char config_debug_reg1[I2C_DMA_MIN_BUF_SIZE] __attribute__ ((aligned(32)));
-	unsigned char config_debug_reg2[I2C_DMA_MIN_BUF_SIZE] __attribute__ ((aligned(32)));
-	unsigned char config_debug_reg3[I2C_DMA_MIN_BUF_SIZE] __attribute__ ((aligned(32)));
-	unsigned char config_debug_reg4[I2C_DMA_MIN_BUF_SIZE] __attribute__ ((aligned(32)));
 	int reg_size = 8;
 	unsigned char debug_index = 0;
+	DECLARE_CACHELINE_BUFFER(config_debug_reg1, reg_size);
+	DECLARE_CACHELINE_BUFFER(config_debug_reg2, reg_size);
+	DECLARE_CACHELINE_BUFFER(config_debug_reg3, reg_size);
+	DECLARE_CACHELINE_BUFFER(config_debug_reg4, reg_size);
 	vc921x_read_register( 0x40, config_debug_reg1, reg_size );
 	vc921x_read_register( 0x48, config_debug_reg2, reg_size );
 	vc921x_read_register( 0x50, config_debug_reg3, reg_size );
@@ -1523,10 +1523,10 @@ static void drv_fifo_error_softreset( void )
 {
 	static unsigned char last_add_mark=0;
 	int config_reg_size = 8;
-	unsigned char save_config1[I2C_DMA_MIN_BUF_SIZE] __attribute__ ((aligned(32)));
-	unsigned char save_config2[I2C_DMA_MIN_BUF_SIZE] __attribute__ ((aligned(32)));
-	unsigned char save_config3[I2C_DMA_MIN_BUF_SIZE] __attribute__ ((aligned(32)));
-	unsigned char save_config4[I2C_DMA_MIN_BUF_SIZE] __attribute__ ((aligned(32)));
+	DECLARE_CACHELINE_BUFFER(save_config1, config_reg_size);
+	DECLARE_CACHELINE_BUFFER(save_config2, config_reg_size);
+	DECLARE_CACHELINE_BUFFER(save_config3, config_reg_size);
+	DECLARE_CACHELINE_BUFFER(save_config4, config_reg_size);
 	/* 软复位，清空所有数据，避免传入算法或者引起其他异常 */
 	drv_sample_result_memroy_finished( sample_info_handle );
 	vc921x_read_register( 0x40, save_config1, config_reg_size );
@@ -1552,10 +1552,10 @@ static void drv_fifo_error_softreset( void )
 		core921x_set_rcosc_frequency( clk_info_handle->rcosc_calibration+1 );
 	}
 	#if 1
-	unsigned char config_debug_reg1[I2C_DMA_MIN_BUF_SIZE] __attribute__ ((aligned(32)));
-	unsigned char config_debug_reg2[I2C_DMA_MIN_BUF_SIZE] __attribute__ ((aligned(32)));
-	unsigned char config_debug_reg3[I2C_DMA_MIN_BUF_SIZE] __attribute__ ((aligned(32)));
-	unsigned char config_debug_reg4[I2C_DMA_MIN_BUF_SIZE] __attribute__ ((aligned(32)));
+	DECLARE_CACHELINE_BUFFER(config_debug_reg1, config_reg_size);
+	DECLARE_CACHELINE_BUFFER(config_debug_reg2, config_reg_size);
+	DECLARE_CACHELINE_BUFFER(config_debug_reg3, config_reg_size);
+	DECLARE_CACHELINE_BUFFER(config_debug_reg4, config_reg_size);
 	unsigned char debug_index = 0;
 	vc921x_read_register( 0x40, config_debug_reg1, config_reg_size );
 	vc921x_read_register( 0x48, config_debug_reg2, config_reg_size );
@@ -1806,6 +1806,8 @@ int vc921x_drv_init_start_work(void *pdevice, int workmode, unsigned short int p
 		return -1;
 	}
 	drv_work_init(pdev, workmode, ppgdiv, psdiv, fifodiv, dropdiv, pdev->heart_algo_mode);
+
+	//VCARE_DBG_ERR("vc921x_drv_init_start_work, workmode:%d, ppg channl:%d, bio channl:%d.\n", workmode, VC921x_CFG_PPG_CHANNL_SELECT, VC921x_CFG_BIO_CHANNL_SELECT);
 	return 0;
 }
 int vc921x_drv_get_hwsw_infomation(char **str_drv_ver, unsigned char *pid1, unsigned char *pid2)

@@ -85,6 +85,7 @@ void set_bp_result(uint8_t sp, uint8_t dp);
 void set_touch_result(int result);
 
 void hr_sensor_irq_handler(void);
+void execute_sensor_factory_test(uint32_t type);
 
 #ifdef __cplusplus
 }

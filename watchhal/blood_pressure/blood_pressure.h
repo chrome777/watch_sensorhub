@@ -49,6 +49,10 @@ typedef struct {
     uint32_t last_timestamp;
     uint16_t last_sbp;
     uint16_t last_dbp;
+    uint16_t sbp_high_thr;
+    uint16_t sbp_low_thr;
+    uint16_t dbp_high_thr;
+    uint16_t dbp_low_thr;
 } oneday_bp_data_t;
 
 extern oneday_bp_data_t oneday_bp_data;

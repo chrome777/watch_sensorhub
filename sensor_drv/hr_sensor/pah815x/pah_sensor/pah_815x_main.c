@@ -21,7 +21,7 @@
 static main_state _state;
 static pah_ae_info _pah_ae_info;
 
-uint8_t buffer[PPG_SAMPLE_POINTS] __attribute__ ((aligned(32)));
+DECLARE_CACHELINE_BUFFER(buffer, PPG_SAMPLE_POINTS);
 uint8_t first_polling = 1;
 ppg_data_out _ppg_data_out;
 
@@ -787,14 +787,14 @@ int pah8151hu_factory_test(uint32_t mode)
 
     pah_815x_read_id(&sensor_pid);
     if (sensor_pid == 0x51) {
-        LOG_PRINT("ID Check Success. Sensor_pid = 0x%x \n", sensor_pid);
+        DEBUG_PRINT("ID Check Success. Sensor_pid = 0x%x \n", sensor_pid);
     }
     else {
-        LOG_PRINT("ID Check Fail. Sensor_pid = 0x%x \n", sensor_pid);
+        DEBUG_PRINT("ID Check Fail. Sensor_pid = 0x%x \n", sensor_pid);
         return ret;
     }
 
-    ret = demo_factory_mode((pah_815x_factory_test_e)mode, 0x45, 0x45, 0x45, 0x45);
+    ret = !demo_factory_mode((pah_815x_factory_test_e)mode, 0x45, 0x45, 0x45, 0x45);
 
     return ret;
 }

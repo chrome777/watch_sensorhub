@@ -17,6 +17,17 @@
 #define CACHE_DATA_IN_DAYS              (2)
 #define HOUR_DATA_IN_ONE_DAY            (24)
 
+#define ABNORMAL_MEASURE_MAX_TIMES       3
+#define ABNORMAL_HR_MEASURE_MAX_TIMES    10
+
+typedef enum {
+    NORMAL_STATE,
+    DANGER_STATE,
+    SLIGHT_STATE,
+    OVER_HIGH_THR_STATE,
+    UNDER_LOW_THR_STATE,
+} MEASURE_STATE_T;
+
 void init_hr_sensor_rb(void);
 void save_data_to_rb(int16_t sensor_type, struct sensor_dat_point_t *points, uint32_t cnt);
 void wt_report_buffer_data(void);
@@ -27,6 +38,8 @@ void wt_sync_sensor_one_day_data(uint32_t tag, void *data, uint32_t size);
 void wt_reset_sensor_oneday_data(void);
 void wt_send_oneday_sensor_data(uint32_t tag);
 void wt_send_all_oneday_sensor_data(void);
+void set_abnormal_param(uint32_t tag, void *data, uint32_t size);
+void report_abnormal_data(uint32_t tag, uint32_t timestamp, uint32_t data);
 
 #endif
 

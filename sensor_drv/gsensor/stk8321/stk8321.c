@@ -1328,7 +1328,7 @@ static int32_t stk8321_read_fifo_data(SensorDevice *dev)
     dst_buf = (struct sensor_dat_point_t *)(dev->data_buf);
 
     if ((wm) && (wm < 33)) {
-        uint8_t fifo[192] __attribute__((aligned(32)));/*32 frame *3 axis * 2 bytes*/
+        DECLARE_CACHELINE_BUFFER(fifo. 192);/*32 frame *3 axis * 2 bytes*/
         int i, fifo_len;
 
         memset(fifo, 0, 192 * sizeof(uint8_t));

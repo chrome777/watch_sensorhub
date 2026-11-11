@@ -55,16 +55,23 @@ typedef struct {
 #else
 #define GSENSOR_FIFO_WATER_MARK_LEVEL_ASRTILT            20 //订阅AsrTilt.        50HZ fifo_wm 20, 400ms, 抬腕亮屏
 #define GSENSOR_FIFO_WATER_MARK_LEVEL_ASRSTEPCOUNT       20 //订阅AsrStepCount. 50HZ fifo_wm 20, 400ms, 运动计步（BD1688心率50ms打醒一次CR5，hx3918心率40ms打醒一次CR5，并且hx3918心率320ms需要获取8组gsensor数据，所以400ms读到ACC更匹配）
-#define GSENSOR_FIFO_WATER_MARK_LEVEL_HR_SENSOR_200HZ    20 //HR sensor 200hz . 50HZ fifo_wm 20, 400ms, 例如HRV, HR sensor 采样率高，以gsensor中断来轮询ppg数据，防止fifo溢出
-#define GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_25HZ      20
-#define GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_50HZ      20 //epi save acc/gyro raw data 50 HZ,  fifo_wm 20, 400ms, 如果ppg是200HZ, acc中断间隔大于400ms,会造成ppg buffer溢出.
-#define GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_100HZ     20 //epi save acc/gyro raw data 100 HZ, fifo_wm 20, 200ms, 如果ppg是200HZ, acc中断间隔大于400ms,会造成ppg buffer溢出.
-#define GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_QUICKLY     1 // send data to ap as soon as quickly
 #define GSENSOR_FIFO_WATER_MARK_LEVEL_ACCEL              30 //订阅accel.          50HZ fifo_wm 30, 600ms, 运动模式，eg: 跳绳，仰卧起坐，深蹲，深蹲跳，波比跳，登山者，开合跳
 #define GSENSOR_FIFO_WATER_MARK_LEVEL_ASRSTEPSTATISTICS  30 //订阅AsrStepCount. 25HZ fifo_wm 30, 1.2s,  健康计步AsrStepStatistics，睡眠AsrSleepAnalysis，自动姿态识别AsrActiRecog
 
 /* 心率sensor 心率和血氧用polling模式保证和acc数据同步，所以设定的门限值 */
 #define GSENSOR_FIFO_IRQ_PERIOD_THRESHOLD_FOR_HR         1000
+
+/**
+ * ui ag app和ui ppg app各自采集gsensor raw data 和 ppg
+ * ui ag app设置采集方式为文件存储模式DATA_PATH_FILE_UPLOAD, 需要匹配的wm设置如下:
+ * case1: ui设置gsensor 25hz的话，ppg 100/200 wm是 10，代码默认使用50hz降采样代替25hz，同case2配置
+ * case2: gsensor 50hz， ppg 100/200 wm 20
+ * case3：gsensor 100hz，ppg 100/200 wm 30
+ * case4：raw data未订阅，独立开启ppg，ppg 100/200 wm 20
+ */
+#define GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_50HZ      20 //case2：epi save acc/gyro raw data 50 HZ,  fifo_wm 20, 400ms, 如果ppg是200HZ, ppg 400ms 80*4=320字节, ppg 100hz, ppg 800ms 80*4=320字节, ppg 20hz, ppg 800ms 16*4=64字节
+#define GSENSOR_FIFO_WATER_MARK_LEVEL_RAW_DATA_100HZ     40 //case3：epi save acc/gyro raw data 100 HZ, fifo_wm 20, 200ms, 如果ppg是200HZ, ppg 400ms 80*4=320字节, ppg 100hz, ppg 800ms 80*4=320字节, ppg 20hz, ppg 800ms 16*4=64字节
+#define GSENSOR_FIFO_WATER_MARK_LEVEL_HR_SENSOR_200HZ 20 //case4：HR sensor 200hz . 50HZ fifo_wm 20, 400ms, 例如HRV, HR sensor 采样率高，以gsensor中断来轮询ppg数据，防止fifo溢出
 #endif
 
 //typedef enum SensorType SensorType;

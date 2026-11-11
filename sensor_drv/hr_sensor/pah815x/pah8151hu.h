@@ -31,6 +31,7 @@ extern SensorDevice pah8151hu_rr;
 extern SensorDevice pah8151hu_rri;
 extern SensorDevice pah8151hu_cali;
 extern SensorDevice pah8151hu_hrv;
+extern SensorDevice pah8151hu_leak;
 
 int pah8151hu_i2c_write(uint8_t addr, const uint8_t *data, size_t size);
 int pah8151hu_i2c_read(uint8_t addr, uint8_t *data, size_t size);

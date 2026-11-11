@@ -15,7 +15,7 @@ void sensor_i2c0_pin_reset(void);
 void sensor_i2c1_pin_reset(void);
 void sensor_i2c2_pin_reset(void);
 void sensor_i2c3_pin_reset(void);
-void sensor_i2c_pin_init(void);
+//void sensor_i2c_pin_init(void);
 
 #ifdef __cplusplus
 }

@@ -291,7 +291,7 @@ sleep_error_t sleep_segment_init(sleep_segment_t *segment, const sleep_state_rec
     segment->current_state = input->state;
     segment->is_completed = false;
     segment->is_valid = false;  /* 初始化为无效，完成时才验证 */
-    segment->can_merge = true;  /* 默认可以合并，强制终止时会设为false */
+    segment->can_merge = true;  /* 默认可以合并 */
     segment->sleep_type = NONE_SLEEP_TYPE;
 
     return SLEEP_ERROR_OK;
@@ -456,10 +456,6 @@ static sleep_error_t end_current_segment(sleep_manager_t *manager,
 
     if (sleep_is_force_end_state(input->state)) {
         merge_all_segments_in_window_period(manager);
-        sleep_segment_t *last_segment = get_last_segment(manager);
-        if (last_segment) {
-            last_segment->can_merge = false;
-        }
         clear_window_period_cache(manager);
     }
 
@@ -585,7 +581,7 @@ const char *sleep_merge_status_to_string(sleep_merge_status_t status)
  *   - 窗口期内满足合并条件的段不立即合并，而是独立创建
  *   - 窗口期结束或新的不可合并段出现时，统一合并窗口期内的段
  * 【规则13】睡眠状态分类：AWAKE、REM、LIGHT、DEEP为睡眠状态，其他为非睡眠状态
- * 【规则14】强制终止：PERSISTENT_MODE、USER_INTERRUPT_END立即终止睡眠且不可合并
+ * 【规则14】强制终止：PERSISTENT_MODE立即终止当前睡眠段，但保留后续合并能力
  * 【规则15】WALK状态：可合并的非睡眠状态，记录但不计入睡眠时长统计
  * 【规则16】自动清理：支持删除早期睡眠段的功能
  *

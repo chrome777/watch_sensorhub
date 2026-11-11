@@ -204,7 +204,7 @@ void save_active_posture_data_task(uint32_t data, uint32_t timestamp)
         if (false == falcon_sensorhub_sensor_data_test_flag_get()) {
 
             /* 状态判断：在不同的情况加不同的数值，方便debug */
-
+#ifdef CONFIG_HR
             /* 脱腕检测，未佩戴+100*/
             if (is_sleep_status(data) && wear_watch_is_offwrist()) {
                 //printf("current state is offwrist,judge level is [%d].\n", g_wear_check_level);
@@ -214,7 +214,9 @@ void save_active_posture_data_task(uint32_t data, uint32_t timestamp)
             }
 
             /* 充电状态 */
-            else if (is_sleep_status(data) && HAL_CHG_CONNECTED == Hal_Charger_Get_Status()) {
+            else
+#endif
+            if (is_sleep_status(data) && HAL_CHG_CONNECTED == Hal_Charger_Get_Status()) {
                 data += 200;
             }
 
@@ -484,7 +486,9 @@ void sleep_execute_shell_cmd(sleep_cmd_type_t cmd)
         case SLEEP_CMD_GET_STATUS: {
             SLEEP_LOGD("SLEEP_CMD_GET_STATUS");
             SLEEP_LOGI("sleep status = %d", is_sleep_recording(&g_sleep_manager) ? 1: 0);
+#ifdef CONFIG_HR
             SLEEP_LOGI("is offwrist = %d", wear_watch_is_offwrist() ? 1: 0);
+#endif
             SLEEP_LOGI("Hal_Charger_Get_Status = %d", Hal_Charger_Get_Status() ? 1: 0);
             SLEEP_LOGI("sleep_start_permit_get = %d", sleep_start_permit_get() ? 1: 0);
             SLEEP_LOGI("monitor_is_on = %d", monitor_is_on() ? 1: 0);

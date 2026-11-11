@@ -1760,10 +1760,7 @@ static int32_t qmi8658_fifo_read_raw(SensorDevice *dev)
 
     fifo_bytes = frame_cnt * frame_size;
 
-    size_t size = round_up(fifo_bytes, __DMA_ALIGNED_LINE_SIZE);
-    uint8_t raw_buf[size] __attribute__((aligned(32)));
-
-    memset(raw_buf, 0, size);
+    DECLARE_CACHELINE_BUFFER(raw_buf, fifo_bytes);
 
     if (qmi8658_send_ctrl9_cmd(QMI8658_CMD_REQ_FIFO) != 0) {
         return IOT_ERR_S_FAILURE;

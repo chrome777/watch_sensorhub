@@ -24,6 +24,7 @@ void sensorhub_rpc_send_oneday_sensor_data(uint16_t tag, char *data, uint32_t da
 void sensorhub_rpc_send_buffer_data(char *data, uint32_t data_size);
 void sensorhub_rpc_send_sleep_input_data(uint32_t data_size, char *data);
 void sensorhub_rpc_send_ag_raw_data(uint32_t data_size, char *data);
+void sensorhub_rpc_send_abnormal_data(uint32_t tag, uint32_t timestamp, uint32_t data);
 
 #ifdef __cplusplus
 }

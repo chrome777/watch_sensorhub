@@ -30,7 +30,7 @@ static uint8_t ppg_work_status;
 static uint8_t got_time_out;
 
 static uint32_t max86174_data_seq;
-static uint8_t readBuf[round_up(VITASYNC_SENSOR_SAMPLES*NUM_BYTES_PER_SAMPLE, __DMA_ALIGNED_LINE_SIZE)] __attribute__ ((aligned(32)));    // array to store register reads
+static DECLARE_CACHELINE_BUFFER(readBuf, VITASYNC_SENSOR_SAMPLES*NUM_BYTES_PER_SAMPLE);    // array to store register reads
 static float adcCountArr[VITASYNC_SENSOR_SAMPLES][VITASYNC_SENSOR_CH];                    // array to store ADC counts
 static float imuCountArr[VITASYNC_SENSOR_SAMPLES][VITASYNC_SENSOR_CH];                    // array to store IMU counts
 //static int8_t out_ch[NUM_SAMPLES_PER_INT];

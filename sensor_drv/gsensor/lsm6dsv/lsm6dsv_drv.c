@@ -35,8 +35,6 @@
 
 #define LSM6DSV_FIFO_RAW_BYTES \
     (LSM6DSV_FIFO_READ_MAX_ENTRIES * LSM6DSV_FIFO_ENTRY_SIZE)
-#define LSM6DSV_FIFO_RAW_BUF_SIZE \
-        round_up(LSM6DSV_FIFO_RAW_BYTES, __DMA_ALIGNED_LINE_SIZE) /* DMA buffer size 大小 32字节对齐 */
 
 #define LSM6DSV_MDPS_TO_RAD_S                  0.0000174532925199433f
 
@@ -65,8 +63,7 @@ typedef struct {
     bool accel_consumed;
     bool gyro_consumed;
     uint16_t entries;
-    uint8_t raw[LSM6DSV_FIFO_RAW_BUF_SIZE]
-        __attribute__((aligned(__DMA_ALIGNED_LINE_SIZE))); /* DMA buffer 起始地址 32字节对齐 */
+    DECLARE_CACHELINE_BUFFER(raw, LSM6DSV_FIFO_RAW_BYTES);
 } lsm6dsv_fifo_snapshot_t;
 
 /* 用于记录当前的sensor的运行状态 */

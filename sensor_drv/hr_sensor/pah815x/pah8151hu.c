@@ -423,6 +423,8 @@ static void pah8151hu_stop_algo(SensorTag tag)
             }
 #endif
             break;
+        case TAG_HR_LEAK:
+            break;
         default:
             SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "[%s] : unknown func type!", __func__);
             break;
@@ -545,6 +547,8 @@ static void pah8151hu_start_algo(SensorTag tag)
             }
 #endif
             break;
+        case TAG_HR_LEAK:
+            break;
         default:
             SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "[%s] : unknown func type!", __func__);
             break;
@@ -574,6 +578,11 @@ static int pah8151hu_init_sensor(SensorTag tag)
 #if ENABLE_CAP_TOUCH_DETECT
             pah815x_cap_th_init();
 #endif
+            break;
+        case TAG_HR_LEAK:
+            if (get_hr_sensor_model(HR_SENSOR_PAH8151HU)) {
+                ret = 0;
+            }
             break;
         default:
             SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "[%s] : unknown func type!", __func__);
@@ -889,12 +898,14 @@ static int32_t pah8151huClose(SensorDevice *dev)
     finish_debug_data(dev);
 #endif
 
+    SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "[%s] : close sensor [%d] sport status [%d] need rri [%d]!", __func__, dev->tag, sensor_get_sport_status(), get_sleep_need_rri());
+
     if (sensor_get_sport_status() && dev->tag != TAG_HEART) {
         set_ppg_odr(get_sensor_device(TAG_HEART), sport_hr_odr);
         return pah8151huOpen(get_sensor_device(TAG_HEART));
     }
 
-    if (get_sleep_need_rri() && dev->tag != TAG_RRI) {
+    if (hr_sensor_power_flag == 0 && get_sleep_need_rri() && dev->tag != TAG_RRI) {
         return pah8151huOpen(get_sensor_device(TAG_RRI));
     }
 
@@ -913,6 +924,8 @@ static int32_t pah8151huOpen(SensorDevice *dev)
     if (!dev) {
         goto error;
     }
+
+    SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "[%s] : open sensor [%d] last device [%d] power [%d]!", __func__, dev->tag, pah8151hu_last_device, hr_sensor_power_flag);
 
     //最后一位表示佩戴状态，中断模式下佩戴状态保存在全局变量，只有触发中断时才更新该值。不clear这一状态位。
     reset_hr_sensor_result();
@@ -1114,7 +1127,12 @@ static int32_t pah8151huControl(SensorDevice *dev, int cmd, void *arg)
 #endif
             break;
         case SENSOR_CTRL_LAB_TEST_MODE:
-            ret = pah8151hu_factory_test(*param);
+            ret = pah8151hu_factory_test((*param) & 0xff);
+            hr_sensor_result[0] = 0;
+            hr_sensor_result[1] = 0;
+            hr_sensor_result[2] = 0;
+            hr_sensor_result[3] = ret;
+            heartrate_algo_result_cb(((*param) >> 16), (void *)get_hr_sensor_result());
             break;
         case SENSOR_CTRL_GET_RAW_DATA:
             if (!arg) {
@@ -1265,6 +1283,18 @@ SensorDevice pah8151hu_hrv = {
     .irq_cb_flag = SENSOR_HR_SENSOR_HRV_IRQ_FLAG,
     .mutex = SENSOR_INVALID_MUTEX_ID,
     .info = &pah8151hu_info,
+};
+
+SensorDevice pah8151hu_leak = {
+    .ops = &pah8151hu_ops,
+    .data_buf = NULL,
+    .data_len = 0,
+    .tag = TAG_HR_LEAK,
+    .name = "pah8151hu",
+    .irq_cb_flag = SENSOR_HR_SENSOR_LEAK_IRQ_FLAG,
+    .mutex = SENSOR_INVALID_MUTEX_ID,
+    .info = &pah8151hu_info,
+    .polling_timer = NULL,
 };
 
 #endif

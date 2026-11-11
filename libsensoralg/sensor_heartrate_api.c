@@ -1,6 +1,7 @@
 #include "sensor_algo_api.h"
 #include "sensor_heartrate_api.h"
 #include "hr_sensor_list.h"
+#include "sensor_activity_recognizer_api.h"
 
 #ifdef SENSOR_HUB_APP
 #include "shub_rpc_ap.h"
@@ -28,6 +29,10 @@
 #include "oxygen.h"
 #include "blood_pressure.h"
 #include "sensorhub_pressure.h"
+#include "heart_abnormal.h"
+#include "oxygen_abnormal.h"
+#include "blood_pressure_abnormal.h"
+#include "rr_abnormal.h"
 #endif
 
 static struct sensor_dat_point_t heartrate_result;
@@ -408,6 +413,11 @@ void sensor_algo_heartrate_out(SensorType type, void *data)
                     heartrate_result.x = (float)hr_val;
                 }
                 set_last_valid_heartrate_result((uint8_t)heartrate_result.x);
+#ifdef CONFIG_ALG_ACTIVITY_RECOGNIZER_EPICAIGO
+                if (is_static_motion_state()) {
+                    falcon_judge_abnormal_hr_data(heartrate_result.timestamp, (uint8_t)heartrate_result.x);
+                }
+#endif
             }
             else {
                 heartrate_result.x = (float)(*(((uint8_t *)data) + 0));
@@ -427,6 +437,11 @@ void sensor_algo_heartrate_out(SensorType type, void *data)
             heartrate_result.y = (float)(*(((uint8_t *)data) + 2));
             heartrate_result.z = (float)(*(((uint8_t *)data) + 3));
         }
+#ifdef CONFIG_ALG_ACTIVITY_RECOGNIZER_EPICAIGO
+        if (is_static_motion_state() && type == AsrBgPpgSpo2) {
+            falcon_judge_abnormal_spo2_data(heartrate_result.timestamp, (uint8_t)heartrate_result.x);
+        }
+#endif
     }
     else if (type == AsrPpgRri || type == AsrBgPpgRri) {
         uint16_t temp = *((uint8_t *)data + 0) | (*((uint8_t *)data + 1) << 8);
@@ -441,6 +456,13 @@ void sensor_algo_heartrate_out(SensorType type, void *data)
     else if (type == AsrPpgBp || type == AsrBgPpgBp) {
         heartrate_result.x = (float)(*(((uint8_t *)data) + 2));     //dbp
         heartrate_result.y = (float)(*(((uint8_t *)data) + 3));     //sbp
+#ifdef CONFIG_ALG_ACTIVITY_RECOGNIZER_EPICAIGO
+        if (is_static_motion_state() && type == AsrBgPpgBp) {
+#if defined(USE_VP_ALGO) && defined(USE_CONFIG_24H_MONITOR) && (USE_LV_WATCH_BLOOD_PRESSURE)
+            falcon_judge_abnormal_bp_data(heartrate_result.timestamp, (uint8_t)heartrate_result.y, (uint8_t)heartrate_result.x);
+#endif
+        }
+#endif
     }
     else if (type == LowLatencyOffBody) {
         heartrate_result.x = (float)(*(((uint8_t *)data) + 4));
@@ -463,6 +485,13 @@ void sensor_algo_heartrate_out(SensorType type, void *data)
     else if (type == AsrBgPpgMet || type == AsrPpgMet) {}
     else if (type == AsrBgPpgRr || type == AsrPpgRr) {
         heartrate_result.x = (float)(*(((uint8_t *)data) + 3));
+#ifdef CONFIG_ALG_ACTIVITY_RECOGNIZER_EPICAIGO
+        if (is_static_motion_state() && type == AsrBgPpgRr) {
+#if defined(USE_RR_ALGO) && defined(USE_CONFIG_24H_MONITOR)
+            falcon_judge_abnormal_rr_data(heartrate_result.timestamp, (uint8_t)heartrate_result.x);
+#endif
+        }
+#endif
     }
     else if (type == AsrPpgCombine) {
         /*
@@ -480,43 +509,53 @@ void sensor_algo_heartrate_out(SensorType type, void *data)
         heartrate_result.ix = 0;
     }
     else if (type == AsrHrLeakTest || type == AsrHrIrTest) {
-#ifdef USE_HR_SENSOR_VC9213
         uint8_t leak =    (uint8_t)(*(((uint8_t *)data) + 0));
         uint8_t current = (uint8_t)(*(((uint8_t *)data) + 1));
         uint8_t ps =      (uint8_t)(*(((uint8_t *)data) + 2));
+        uint8_t ret =     (uint8_t)(*(((uint8_t *)data) + 3));
 
         heartrate_result.ix = leak;
         heartrate_result.iy = current;
         heartrate_result.iz = ps;
 
-        //bit 8, 0: success, 1: fail.
-        if (leak > LEAK_PRE_MAX_THRESHOLD) {
-            heartrate_result.ix |= (1 << 8);
-        }
-
-        if (current < LEAK_CUR_MIN_THRESHOLD) {
-            heartrate_result.iy |= (1 << 8);
-        }
-
-        if (type == AsrHrIrTest) {
-            if (ps < IR_PS_TOUCH_MIN_THRESHOLD) {
+        if (get_hr_sensor_model(HR_SENSOR_PAH8151HU)) {
+            if (ret) {
+                heartrate_result.ix |= (1 << 8);
+                heartrate_result.iy |= (1 << 8);
                 heartrate_result.iz |= (1 << 8);
             }
         }
-        else {
-            if (ps > IR_PS_AIR_MAX_THRESHOLD) {
-                heartrate_result.iz |= (1 << 8);
+#ifdef USE_HR_SENSOR_VC9213
+        else if (get_hr_sensor_model(HR_SENSOR_VC9213)) {
+            //bit 8, 0: success, 1: fail.
+            if (leak > LEAK_PRE_MAX_THRESHOLD) {
+                heartrate_result.ix |= (1 << 8);
+            }
+
+            if (current < LEAK_CUR_MIN_THRESHOLD) {
+                heartrate_result.iy |= (1 << 8);
+            }
+
+            if (type == AsrHrIrTest) {
+               if (ps < IR_PS_TOUCH_MIN_THRESHOLD) {
+                   heartrate_result.iz |= (1 << 8);
+               }
+            }
+            else {
+                if (ps > IR_PS_AIR_MAX_THRESHOLD) {
+                    heartrate_result.iz |= (1 << 8);
+                }
             }
         }
 #endif
     }
     else if (type == AsrHrBioTest) {
-#ifdef USE_HR_SENSOR_VC9213
-        uint8_t bio_low_8_bit =  (uint8_t)(*(((uint8_t *)data) + 3));
-        uint8_t bio_high_8_bit = (uint8_t)(*(((uint8_t *)data) + 4));
+        if (get_hr_sensor_model(HR_SENSOR_VC9213)) {
+            uint8_t bio_low_8_bit =  (uint8_t)(*(((uint8_t *)data) + 3));
+            uint8_t bio_high_8_bit = (uint8_t)(*(((uint8_t *)data) + 4));
 
-        heartrate_result.ix = (bio_high_8_bit << 8) | bio_low_8_bit;
-#endif
+            heartrate_result.ix = (bio_high_8_bit << 8) | bio_low_8_bit;
+        }
     }
 
 #ifdef USE_CONFIG_24H_MONITOR

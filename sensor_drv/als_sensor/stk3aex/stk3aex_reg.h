@@ -266,7 +266,7 @@ struct stk3aex_data {
     uint16_t fifo_frame_cnt;
     uint8_t fifo_frame_byte;
     uint16_t fifo_read_bytes;
-    uint8_t fifo_raw_buf[MAX_FIFO_BUF]  __attribute__((aligned(32)));
+    DECLARE_CACHELINE_BUFFER(fifo_raw_buf, MAX_FIFO_BUF);
     uint16_t fifo_data0[FIFO_DATA_COUNT];
     uint16_t fifo_data1[FIFO_DATA_COUNT];
     bool fifo_data_ready;

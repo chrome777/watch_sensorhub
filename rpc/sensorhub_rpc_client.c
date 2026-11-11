@@ -222,6 +222,16 @@ void sensorhub_rpc_send_buffer_data(char *data, uint32_t data_size)
     sensorhub_rpc_client_send(SENSORHUB_RPC_SEND_BUFFER_DATA, &buffer_data, sizeof(buffer_data));
 }
 
+void sensorhub_rpc_send_abnormal_data(uint32_t tag, uint32_t timestamp, uint32_t data)
+{
+    rpc_shub_ctrl_info_t abnormal_data;
+
+    abnormal_data.tag = tag;
+    abnormal_data.timestamp= timestamp;
+    abnormal_data.abnormal_data = data;
+    sensorhub_rpc_client_send(SENSORHUB_RPC_SEND_HEART_ABNORMAL_DATA, &abnormal_data, sizeof(abnormal_data));
+}
+
 static rpc_status_t rpc_shub_reply_handler(const rpc_reply_t *reply)
 {
     char *p = NULL;

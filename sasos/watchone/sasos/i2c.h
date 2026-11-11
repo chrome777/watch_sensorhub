@@ -21,6 +21,13 @@ typedef uint_fast8_t sasos_i2c_t;
 typedef void (*sasos_i2c_pin_reset_callback)(void);
 
 /**
+ * @brief The I2C pin set level callback function is registered by the sensorhub app
+ * pin_level: 1: high level, 0: low_level
+ * @{
+ */
+typedef void (*sasos_i2c_pin_set_level_callback)(uint8_t pin_level);
+
+/**
  * @brief   Default mapping of I2C bus speed values
  * @{
  */
@@ -65,9 +72,11 @@ typedef enum {
  *                               [device read addr] is optional, required when i2c does read operation, takes 1 byte
  *                               Shortly, the fifo buffer size greater than max data transmission size + 16bytes is always sufficient.
  *                               sufficient fifo_buffer_size = (4 + 3584) * 4 = 14352
+ * @param[in] reset_cb          callback used to reset the I2C SCL/SDA pins
+ * @param[in] set_level_cb      callback used to configure the I2C SCL/SDA pin pull state
  */
 void sasos_i2c_init(sasos_i2c_t dev, void *fifo_buffer, size_t fifo_buffer_size,
-                    sasos_i2c_pin_reset_callback cb);
+                    sasos_i2c_pin_reset_callback reset_cb, sasos_i2c_pin_set_level_callback set_level_cb);
 
 /**
  * @brief   Get mutually exclusive access to the given I2C bus
@@ -296,5 +305,13 @@ int sasos_i2c_write_regs(sasos_i2c_t dev, uint16_t addr, uint32_t reg,
                          const void *data, size_t len, uint8_t flags);
 
 void sasos_i2c_set_speed(sasos_i2c_t dev, sasos_i2c_speed_t speed);
+
+/**
+ * @brief Configure the pull state of the specified I2C SCL/SDA pins
+ *
+ * @param[in] dev   I2C controller index
+ * @param[in] pin_level  1 for StrongPullUp, 0 for PullDown
+ */
+void sasos_i2c_pin_set_level(sasos_i2c_t dev, uint8_t pin_level);
 
 #endif

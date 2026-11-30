@@ -6,6 +6,8 @@
 #include "sensor.h"
 #include "sensorhub.h"
 #include "sensorhub_rpc.h"
+#include "sleep/sleep.h"
+#include "chained_chunk_buffer_sync.h"
 #include "sasos/thread_project_config.h"
 #include "sensor_heartrate_api.h"
 #include "common_step_counter_api.h"
@@ -30,8 +32,6 @@
 #include "sensorhub_pressure_common.h"
 #endif
 #endif
-
-#define REPLY_COMMON_BUF_MAX    128
 
 static rpc_shub_sensor_supports_t rpc_sensor_supports;
 static sasos_msg_t rpc_response_msg[64];
@@ -382,6 +382,134 @@ static void send_event_to_rpc_task(const rpc_event_t event, void *buf)
     }
 }
 
+/**
+ * @brief 通用RPC数据接收解析函数
+ *
+ * 根据RPC固定头中数据指针和数据长度成员的偏移位置，
+ * 解析不同结构体携带的业务数据，支持INLINE和POINTER两种模式。
+ *
+ * INLINE模式：数据指针为NULL，实际数据紧跟在固定头后面，
+ *             校验RPC消息长度后直接返回内联数据地址。
+ * POINTER模式：数据指针非NULL，实际数据位于共享内存，
+ *              校验消息长度及共享内存地址后执行Cache Invalidate，
+ *              返回共享数据地址。
+ *
+ * @param func_type        RPC功能ID，用于错误日志定位
+ * @param in_data          接收到的RPC消息数据地址
+ * @param in_bytes         RPC消息实际接收长度
+ * @param header_size      RPC固定头长度，即内联数据起始偏移
+ * @param data_ptr_offset  数据指针成员在固定头中的偏移
+ * @param data_size_offset 数据长度成员在固定头中的偏移
+ * @param result           输出解析结果，包含数据地址、长度和传输模式
+ *
+ * @return 0表示解析成功，非0表示参数或数据校验失败
+ *
+ * @note 返回的数据地址由原RPC消息或共享内存持有，
+ *       本函数不分配内存，也不复制实际业务数据。
+ *       调用者必须保证在数据有效期内完成读取。
+ */
+int rpc_recv_struct_with_data(uint32_t func_type,
+                                    const void *in_data,
+                                    size_t in_bytes,
+                                    size_t header_size,
+                                    size_t data_ptr_offset,
+                                    size_t data_size_offset,
+                                    rpc_recv_data_t *result)
+{
+    void *data_ptr = NULL;
+    uint32_t data_size = 0;
+
+    if (result != NULL) {
+        memset(result, 0, sizeof(*result));
+    }
+
+    /* 检查RPC消息和固定头长度 */
+    if (in_data == NULL || result == NULL ||
+        in_bytes < header_size) {
+        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "RPC recv invalid header: func=%u, recv=%u, head=%u",
+                                        (unsigned int)func_type,
+                                        (unsigned int)in_bytes,
+                                        (unsigned int)header_size);
+        return -1;
+    }
+
+    /* 检查指针成员与长度成员的位置 */
+    if (data_ptr_offset > header_size ||
+        sizeof(data_ptr) > header_size - data_ptr_offset ||
+        data_size_offset > header_size ||
+        sizeof(data_size) > header_size - data_size_offset) {
+        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "RPC recv invalid offset: func=%u, ptr=%u, size=%u",
+                                        (unsigned int)func_type,
+                                        (unsigned int)data_ptr_offset,
+                                        (unsigned int)data_size_offset);
+        return -1;
+    }
+
+    /* 从固定头中读取数据指针和实际长度 */
+    memcpy(&data_ptr, (const uint8_t *)in_data + data_ptr_offset, sizeof(data_ptr));
+    memcpy(&data_size, (const uint8_t *)in_data + data_size_offset, sizeof(data_size));
+
+    if (data_size == 0) {
+        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "RPC recv empty data: func=%u",(unsigned int)func_type);
+        return -1;
+    }
+
+    if (data_ptr == NULL) {
+        /* INLINE模式：实际数据位于固定头后面 */
+        if ((size_t)data_size != in_bytes - header_size) {
+            SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "RPC INLINE length mismatch: func=%u, recv=%u, data=%u",
+                                            (unsigned int)func_type,
+                                            (unsigned int)in_bytes,
+                                            (unsigned int)data_size);
+            return -1;
+        }
+
+        result->data = (void *)((const uint8_t *)in_data + header_size);
+        result->is_inline = 1;
+
+    } else {
+        /* POINTER模式：消息中仅包含固定头 */
+        if (in_bytes != header_size ||
+            (uintptr_t)data_ptr > UINTPTR_MAX - data_size) {
+            SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "RPC POINTER invalid: func=%u, recv=%u, data=%u",
+                                            (unsigned int)func_type,
+                                            (unsigned int)in_bytes,
+                                            (unsigned int)data_size);
+            return -1;
+        }
+        invalidate_dcache_range(data_ptr, data_size);
+
+        result->data = data_ptr;
+        result->is_inline = 0;
+    }
+
+    result->data_size = data_size;
+    return 0;
+}
+
+static int rpc_recv_sensor_data(const rpc_request_t *request, rpc_shub_sensor_data_t *sensor_data, rpc_recv_data_t *recv_data)
+{
+    int ret;
+
+    const size_t header_size = offsetof(rpc_shub_sensor_data_t, in_data);
+
+    /* 检查RPC固定头是否合法 */
+    if (request == NULL || request->in_bytes < header_size) {
+        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "RPC sensor invalid header: recv=%u, head=%u",
+                                        request ? (unsigned int)request->in_bytes : 0,
+                                        (unsigned int)header_size);
+        return -1;
+    }
+
+    /* 复制Sensor固定控制信息 */
+    memcpy(sensor_data, request->in_data, header_size);
+
+    /* 通过通用宏解析RPC数据 */
+    ret = RPC_RECV_STRUCT_DATA(request, rpc_shub_sensor_data_t, header_size, data, data_size, recv_data);
+
+    return ret;
+}
+
 /*
  *  riscv里，sensorhub_rpc_server.c的rpc server执行的rpc_response_handle,是run在riscv的，也不会出现wait for flag的，它run代码。riscv就不会睡眠。不需要加sasos_pm_block(PM_MODE_WIFI)
  *  shub代码里只有i2c和spi transfer的整个过程，不让riscv睡眠，加了sasos_pm_block(PM_MODE_WIFI)
@@ -442,7 +570,10 @@ static void rpc_response_handle(const rpc_request_t *request)
     rpc_shub_air_pressure_data_t *pr_data = NULL;
     char *tmp;
 
-    uint8_t reply_common_buf[REPLY_COMMON_BUF_MAX] = { 0 };
+    rpc_shub_sensor_data_t sensor_data = {0};
+    rpc_recv_data_t recv_data = {0};
+
+    uint8_t reply_common_buf[SHUB_RPC_REPLY_MAX_SIZE] = { 0 };
     rpc_reply_t *reply = (rpc_reply_t *)reply_common_buf;
     rpc_shub_reply_data_t *p = (rpc_shub_reply_data_t *)(reply->reply_data.data);
 
@@ -551,10 +682,9 @@ static void rpc_response_handle(const rpc_request_t *request)
             break;
 #endif
         case SENSORHUB_RPC_SEND_CALIBRATION_DATA:
-            ctrl_info = (rpc_shub_ctrl_info_t *)(request->in_data);
-            if (ctrl_info->calibration_data) {
-                invalidate_dcache_range(ctrl_info->calibration_data, ctrl_info->data_size);
-                ret = sensorhub_set_sensor_calibration_data(ctrl_info->tag, ctrl_info->calibration_data);
+            if (request->in_data) {
+                memcpy(tag, request->in_data, sizeof(SensorTag));
+                ret = sensorhub_set_sensor_calibration_data(tag[0], request->in_data + sizeof(SensorTag));
             }
             else {
                 ret = RPC_ERROR_INVALID_ARGUMENT;
@@ -606,8 +736,7 @@ static void rpc_response_handle(const rpc_request_t *request)
             break;
         case SENSORHUB_RPC_SEND_LOW_POWER_TEST_INFO:
             ctrl_info = (rpc_shub_ctrl_info_t *)(request->in_data);
-            invalidate_dcache_range(ctrl_info->status_info, ctrl_info->status_count * sizeof(SensorStatusInfo));
-            set_low_power_test_info(ctrl_info->status_info, ctrl_info->status_count * sizeof(SensorStatusInfo));
+            set_low_power_test_info((SensorStatusInfo *)request->in_data, request->in_bytes);
             p->func_ret = 0;
             reply->reply_data.size = sizeof(int);
             break;
@@ -667,13 +796,30 @@ static void rpc_response_handle(const rpc_request_t *request)
             set_sleep_set_info(sleep_setting);
             SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "rpc sync sleep setting");
             break;
-        case SENSORHUB_RPC_SYNC_SLEEP_DATA_DURING_STARTUP:
-            rpc_shub_sleep_data_t *sleep_data = (rpc_shub_sleep_data_t *)(request->in_data);
-            SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "SYNC_SLEEP_DATA_DURING_STARTUP");
-            invalidate_dcache_range(sleep_data->records, sleep_data->rec_count * sizeof(sleep_state_record_t));
-            invalidate_dcache_range(sleep_data->segments, sleep_data->seg_count * sizeof(sleep_segment_t));
-            if (!sensorhub_sync_sleep_data_during_setup(sleep_data)) {
-                SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "SYNC_SLEEP_DATA_DURING_STARTUP failed!!");
+        case SENSORHUB_RPC_SYNC_SLEEP_FRAME_DURING_STARTUP:
+        {
+            chained_chunk_buffer_sync_frame_t frame;
+            p->func_ret = -1;
+            reply->reply_data.size = sizeof(int);
+            if (request->in_bytes != sizeof(frame)) {
+                break;
+            }
+            memcpy(&frame, request->in_data, sizeof(frame));
+            if (frame.payload_ptr) {
+                invalidate_dcache_range((void *)frame.payload_ptr, sizeof(chained_chunk_buffer_payload_t));
+            }
+            p->func_ret = sensorhub_receive_sleep_frame(&frame);
+            break;
+        }
+        case SENSORHUB_RPC_SYNC_SLEEP_END_DURING_STARTUP:
+            p->func_ret = sensorhub_finish_sleep_restore();
+            reply->reply_data.size = sizeof(int);
+            break;
+        case SENSORHUB_RPC_SEND_SLEEP_SYNC_TIME:
+            if (request->in_bytes == sizeof(uint32_t)) {
+                uint32_t synctime;
+                memcpy(&synctime, request->in_data, sizeof(synctime));
+                send_event_to_sensorhub(EVENT_SENSORHUB_SLEEP_SET_SYNCTIME, synctime);
             }
             break;
         case SENSORHUB_RPC_SYNC_SLEEP_PARAM_DURING_STARTUP:
@@ -684,20 +830,17 @@ static void rpc_response_handle(const rpc_request_t *request)
         case SENSORHUB_RPC_CONVEY_SHELL_CMD:
             common_info = (rpc_shub_common_info_t *)(request->in_data);
             SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "[sleep] sensorhub rpc recive shell_cmd = %d", common_info->status);
-            sensorhub_execute_shell_cmd(common_info->status);
+            send_event_to_sensorhub(EVENT_SENSORHUB_SLEEP_SHELL_CMD, common_info->status);
             break;
-        case SENSORHUB_RPC_GET_SLEEP_DISPLAY_PAGE: {
-            get_sleep_data_ptr(&p->sleep_data);
-            SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "->> get sleep display page end, rec_count %d, seg_count %d\n", p->sleep_data.rec_count, p->sleep_data.seg_count);
-
-            reply->reply_data.size = sizeof(rpc_shub_reply_data_t);
-            clean_dcache_range(p->sleep_data.records,  p->sleep_data.rec_count * sizeof(sleep_state_record_t));
-            clean_dcache_range(p->sleep_data.segments,  p->sleep_data.seg_count * sizeof(sleep_segment_t));
+        case SENSORHUB_RPC_GET_SLEEP_DISPLAY_PAGE:
+            /* Publish from the producer task, after this request has been replied to. */
+            send_event_to_sensorhub(EVENT_SENSORHUB_SYNC_SLEEP_DISPLAY_PAGE_TO_AP, 0);
+            p->func_ret = 0;
+            reply->reply_data.size = sizeof(int);
             break;
-        }
         case SENSORHUB_RPC_SLEEP_UI_END_EVENT:
         {
-            ui_out_of_sleep_event();
+            send_event_to_sensorhub(EVENT_SENSORHUB_SLEEP_UI_END, 0);
             break;
         }
         case SENSORHUB_RPC_EXEC_SHUTDOWN:
@@ -734,9 +877,7 @@ static void rpc_response_handle(const rpc_request_t *request)
             break;
 #ifdef USE_CONFIG_24H_MONITOR
         case SENSORHUB_RPC_SET_HEART_ABNORMAL_PARAM:
-            ctrl_info = (rpc_shub_ctrl_info_t *)(request->in_data);
-            invalidate_dcache_range(ctrl_info->data, ctrl_info->size);
-            set_abnormal_param(ctrl_info->tag, ctrl_info->data, ctrl_info->size);
+            set_abnormal_param(request->in_data, request->in_bytes);
             break;
         case SENSORHUB_RPC_SET_24H_ATTRIBUTE:
             sensor_24h_info = (rpc_shub_24h_info_t *)(request->in_data);
@@ -746,13 +887,21 @@ static void rpc_response_handle(const rpc_request_t *request)
             set_24h_monitor_attribute(type, attribute, period);
             break;
         case SENSORHUB_RPC_REPORT_ONEDAY_SENSOR_DATA:
-            ctrl_info = (rpc_shub_ctrl_info_t *)(request->in_data);
-            invalidate_dcache_range(ctrl_info->data, ctrl_info->size);
-            sensor_tag = (uint32_t)ctrl_info->tag;
-            tmp = wt_get_sensor_one_day_data(sensor_tag);
-            if (tmp) {
-                memcpy(tmp, ctrl_info->data, ctrl_info->size);
+            ret = rpc_recv_sensor_data(request, &sensor_data, &recv_data);
+            if (ret) {
+                SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR, "ERR [%s] recv data err, id = %d", __func__, request->func_id);
             }
+            else {
+                tmp = wt_get_sensor_one_day_data(sensor_data.type);
+                if (!tmp) {
+                    SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "[%s] recv data tag = %d no support!", __func__, sensor_data.type);
+                }
+                else {
+                    memcpy(tmp, recv_data.data, recv_data.data_size);
+                }
+            }
+            p->func_ret = ret;
+            reply->reply_data.size = sizeof(int);
             break;
         case SENSORHUB_RPC_RESET_ONEDAY_SENSOR_DATA:
             wt_reset_sensor_oneday_data();

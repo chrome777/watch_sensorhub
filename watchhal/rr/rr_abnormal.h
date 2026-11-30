@@ -3,9 +3,11 @@
 #define __HAL_RR_ABNORMAL_H__
 
 #include "falcon_config.h"
+#include "sensor_board_api.h"
 #ifdef USE_RR_ALGO
 
 typedef struct __attribute__((packed)) {
+    uint16_t tag;
     uint8_t rr_abnormal_cnt_thr;
     uint8_t rr_high_thr;
     uint8_t rr_low_thr;

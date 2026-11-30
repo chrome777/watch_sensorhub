@@ -1,16 +1,17 @@
 #include "sleep_utils.h"
+#include "sensor.h"
+#include "sensorhub_private.h"
+#include "../../component/include/lv_ll.h"
 #include "sleep.h"
 #include "sleep_manager.h"
 #include <inttypes.h>
-
-#define TIMESTAMP_2_DATETIME(second, date)      seconds_to_time(second, date)
 
 static sensor_rtc_time utc_to_rtc(uint32_t timestamps)
 {
     uint32_t clock_ = convert_utc_to_local_sec_timestamps(timestamps);
     sensor_rtc_time clk = { 0 };
 
-    TIMESTAMP_2_DATETIME(clock_, &clk);
+    seconds_to_time(clock_, &clk);
     return clk;
 }
 

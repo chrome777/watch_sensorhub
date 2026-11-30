@@ -239,7 +239,7 @@ void sensor_item_exec_callback(Sensor_Item *item)
 {
     Sensor_Request_Info *node = NULL;
     char *r_buf = NULL;
-    uint32_t r_count, data_size;
+    uint32_t r_count, data_size, alloc_data_size;
 
     r_count = get_rb_count(item);
     if (r_count == 0) {
@@ -254,7 +254,15 @@ void sensor_item_exec_callback(Sensor_Item *item)
     }
 
     data_size = r_count * sizeof(struct sensor_dat_point_t) + sizeof(SensorType);
-    r_buf = (char *)memalign(CACHELINE_SIZE, CACHELINE_ALIGN_UP(data_size));
+    if (data_size < SHUB_RPC_COPY_MAX_SIZE) {
+        alloc_data_size = data_size;
+        r_buf = (char *)malloc(alloc_data_size);
+    }
+    else {
+        alloc_data_size = CACHELINE_ALIGN_UP(data_size);
+        r_buf = (char *)memalign(CACHELINE_SIZE, alloc_data_size);
+    }
+
     if (!r_buf) {
         sensor_release_mutex(&item->mutex);
         return;
@@ -281,8 +289,10 @@ void sensor_item_exec_callback(Sensor_Item *item)
             {
                 /*
                  * sensorhub_rpc_send_data指给mcu订阅sensor的接口使用，因为mcu收到消息以后，mcu要调用自己注册的node->callback函数，这个函数是mcu的函数。
+                 * r_buf的内容结构： SensorType(sizeof enum) + (struct sensor_dat_point_t) + (struct sensor_dat_point_t) ....共r_count个数据，
+                 * 目前r_buf已经做到cacheline对齐了。但数据的长度是小于512还是大于512不一定。
                  */
-                sensorhub_rpc_send_data(item->type, r_count, r_buf, data_size, (void *)node->callback);
+                sensorhub_rpc_send_data(item->type, r_count, r_buf, alloc_data_size, (void *)node->callback);
             }
 #else
             //3607
@@ -1475,7 +1485,16 @@ void sensorhub_handle_event_type(uint32_t local_event, uint32_t value)
 #endif
 #ifdef CONFIG_ALG_SLEEP_INTEGRATION
         case EVENT_SENSORHUB_SYNC_SLEEP_DISPLAY_PAGE_TO_AP:
-            check_sleep_data_update();
+            flush_unsynced_sleep_data();
+            break;
+        case EVENT_SENSORHUB_SLEEP_SET_SYNCTIME:
+            sensorhub_set_sleep_synctime(value);
+            break;
+        case EVENT_SENSORHUB_SLEEP_SHELL_CMD:
+            sleep_execute_shell_cmd((sleep_cmd_type_t)value);
+            break;
+        case EVENT_SENSORHUB_SLEEP_UI_END:
+            ui_out_of_sleep_event();
             break;
 #endif
         case EVENT_SENSORHUB_RECEIVE_SOUND_DATA:
@@ -1651,6 +1670,9 @@ void sensorhal_init_task(void)
     sensorhub_register_activity_recognizer_external_ops();
 #endif
     sensorhub_interface_init();
+#ifdef CONFIG_ALG_SLEEP_INTEGRATION
+    sleep_init();
+#endif
     sensor_hub_init();
 #ifdef SAVE_DATASET
     //默认允许保存fall detection算法触发前后的sensor数据，采样时间为6s+30s
@@ -2039,7 +2061,7 @@ void trigger_save_fall_detection_sensor_data(uint32_t utc_time)
 
 void sensorhub_execute_shell_cmd(uint8_t cmd)
 {
-    sleep_execute_shell_cmd(cmd);
+    send_event_to_sensorhub(EVENT_SENSORHUB_SLEEP_SHELL_CMD, cmd);
 }
 
 void set_sensorhub_engineering_gyro_setting(uint32_t setting)

@@ -364,8 +364,9 @@ void wt_send_all_oneday_sensor_data(void)
 #endif
 }
 
-void set_abnormal_param(uint32_t tag, void *data, uint32_t size)
+void set_abnormal_param(void *data, uint32_t size)
 {
+    uint16_t tag = *(uint16_t *)data;
     switch (tag) {
 #ifdef USE_HR_ALGO
         case TAG_HEART:

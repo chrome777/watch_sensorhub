@@ -18,6 +18,7 @@
 
 /* two chip watchone: sensorhub APP run on riscv chip run the code with SENSOR_HUB_APP. AP chip use sensor_types.h from libwatch directly */
 #ifdef SENSOR_HUB_APP
+#include "sensor_board_api.h"
 /*
  * ********************************************************************
  * libwatch，AP和shub 三处都需要访问的结构体,
@@ -355,7 +356,7 @@ typedef struct {
     uint16_t acc_cnt;
     char ppg_data[MAX_PPG_DEBUG_DATA_SIZE];
     char acc_data[MAX_ACC_DEBUG_DATA_SIZE];
-} hr_sensor_ppg_debug_data_t;
+}  __attribute__((aligned(CACHELINE_SIZE))) hr_sensor_ppg_debug_data_t;
 
 typedef enum {
     PRESSURE_OK,

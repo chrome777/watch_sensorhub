@@ -1,17 +1,11 @@
 #ifndef SLEEP_MANAGER_H
 #define SLEEP_MANAGER_H
 
-#include "sleep_utils.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
-#define RECORD_LIST_CAPACITY 200
-#define SEGMENT_LIST_CAPACITY 10
-
-/* 夜间时间判断：晚上11点到早上7点 */
-#define SLEEP_NIGHT_START_HOUR 23   /* 晚上11点 */
-#define SLEEP_NIGHT_END_HOUR 7      /* 早上7点 */
+#include "chained_chunk_buffer.h"
 
 /* 睡眠状态枚举 */
 typedef enum {
@@ -35,16 +29,10 @@ typedef enum {
     DATA_MANAGER_ACTIVITY_TYPE_UNDEFINED                    = 99,   /* 未定义 */
 } sleep_state_t;
 
-/* 睡眠状态记录结构体 */
 typedef struct {
     uint32_t state;
     uint32_t time;
 } sleep_state_record_t;
-
-typedef struct {
-    sleep_state_record_t records[RECORD_LIST_CAPACITY];
-    uint32_t count;
-} record_list_t;
 
 typedef enum {
     NONE_SLEEP_TYPE,
@@ -52,22 +40,15 @@ typedef enum {
     NIGHT_SLEEP,
 } sleep_type_t;
 
-/* 睡眠段结构体 */
 typedef struct {
     uint32_t start_time;
     uint32_t end_time;
     uint32_t current_state;
-    bool is_completed;
-    bool is_valid;
-    bool can_merge;
-    sleep_type_t sleep_type;
+    uint8_t is_completed;
+    uint8_t is_valid;
+    uint8_t can_merge;
+    uint8_t sleep_type;
 } sleep_segment_t;
-
-/* 睡眠段列表结构体 */
-typedef struct {
-    sleep_segment_t data[SEGMENT_LIST_CAPACITY];
-    uint32_t count;
-} segment_list_t;
 
 /* 错误码定义 */
 typedef enum {
@@ -94,8 +75,6 @@ typedef enum {
     MERGE_STATUS_SEGMENT_NOT_MERGEABLE,     /* 前面的睡眠段不可合并（强制终止） */
     MERGE_STATUS_SEGMENT_INVALID,           /* 前面的睡眠段无效 */
     MERGE_STATUS_TIME_GAP_TOO_LARGE,        /* 时间间隔过大 */
-    MERGE_STATUS_IN_WINDOW_PERIOD,          /* 在3小时窗口期内 */
-    MERGE_STATUS_IN_WINDOW_PERIOD_START,    /* 在3小时窗口期内，且是窗口期开始 */
     MERGE_STATUS_SEGMENT_NOT_COMPLETED      /* 前面的睡眠段未完成 */
 } sleep_merge_status_t;
 
@@ -110,28 +89,16 @@ typedef struct {
     sleep_state_t current_state;    /* 当前状态 */
 } sleep_ui_data_t;
 
-/* 修改：睡眠管理器结构 - 使用链表替代数组 */
 typedef struct {
-    record_list_t state_records;    /* 状态记录列表 */
-    segment_list_t segments;        /* 睡眠段列表 */
+    chained_chunk_buffer_t segments;
+    chained_chunk_buffer_t records;
 
     /* 当前活跃睡眠段索引，-1表示无活跃段 */
     int32_t current_segment_index;
     sleep_state_record_t last_input; /* 上一次输入的数据 */
 
-    /* 规则10：3小时窗口期缓存优化 */
-    uint32_t window_start_time;             /* 当前窗口期起始时间，0表示无窗口期 */
-    int32_t window_start_segment_index;     /* 窗口期起始段索引，-1表示无窗口期 */
-    bool has_unmerged_segments_in_window;   /* 窗口期内是否有未合并的睡眠段 */
     bool is_initialized;                    /* 初始化状态 */
 } sleep_manager_t;
-
-typedef struct {
-    uint32_t seg_count;
-    uint32_t rec_count;
-    sleep_segment_t *segments;
-    sleep_state_record_t *records;
-} rpc_shub_sleep_data_t;
 
 typedef struct {
     uint32_t sleep_min_duration_s;
@@ -139,7 +106,6 @@ typedef struct {
     uint32_t sleep_max_deep_durations_s;
     uint32_t sleep_day_merge_threshold_s;
     uint32_t sleep_night_merge_threshold_s;
-    uint32_t sleep_no_merge_period_s;
 } sleep_param_t;
 
 /* 初始化和销毁函数 */
@@ -153,14 +119,12 @@ sleep_error_t sleep_manager_process_input(sleep_manager_t *manager,
 /* 数据获取函数 */
 sleep_error_t sleep_manager_get_ui_data(sleep_manager_t *manager,
                                         sleep_ui_data_t *ui_data);
-sleep_error_t sleep_manager_get_sleep_info(sleep_manager_t *manager, rpc_shub_sleep_data_t *sleep_data);
-sleep_error_t sleep_manager_clear_all_records(sleep_manager_t *manager);
-sleep_error_t sleep_manager_sync_sleep_data_during_setup(sleep_manager_t *manager, const rpc_shub_sleep_data_t *temp_data);
+/* 开机恢复结束：活链已由 sleep_receive_frame 写入，这里校验、标记已同步、重算活跃段索引；校验失败清空两条链并返回错误。调用方须持有睡眠锁。 */
+sleep_error_t sleep_manager_finish_restore(sleep_manager_t *manager);
 
 /* 状态查询函数 */
 bool is_sleep_recording(const sleep_manager_t *manager);
 int32_t sleep_manager_get_current_segment_id(sleep_manager_t *manager);
-sleep_segment_t *get_current_segment(sleep_manager_t *manager);
 
 /* 实用函数 */
 bool is_sleep_status(sleep_state_t state);
@@ -176,9 +140,6 @@ sleep_error_t sleep_segment_init(sleep_segment_t *segment, const sleep_state_rec
 sleep_error_t
 sleep_segment_add_state_record(sleep_segment_t *segment,
                                const sleep_state_record_t *record);
-sleep_error_t sleep_segment_validate(sleep_segment_t *segment);
-bool sleep_segment_check_realtime_validity(sleep_segment_t *segment,
-                                           uint32_t current_time);
 uint32_t sleep_segment_get_duration(const sleep_segment_t *segment);
 
 /* 状态工具函数 */
@@ -199,17 +160,22 @@ void format_timestamp_readable(uint32_t timestamp, char *buffer,
 void sleep_manager_print_full_status(const sleep_manager_t *manager,
                                      const char *title);
 
-bool record_list_add(record_list_t *list, const sleep_state_record_t *record);
-bool record_list_get_by_index(const record_list_t *list, uint32_t index, sleep_state_record_t *record);
+/* 已同步且已结束的睡眠段保留 24 小时；records 按首个保留段的起点清理；超过 7 天不看同步状态，未结束段保留。 */
+/* 删除连续的过期前缀，缓冲区自动回收空间；不主动触发同步。返回是否删除过。 */
+bool sleep_manager_remove_expired_data(sleep_manager_t *manager, uint32_t now, uint32_t synctime);
 
-/* 睡眠段列表操作函数 */
-bool segment_list_add(segment_list_t *list, const sleep_segment_t *segment);
-sleep_segment_t *segment_list_get_by_index(segment_list_t *list, uint32_t index);
-
-/* 清理过期数据函数 */
-sleep_error_t sleep_manager_remove_old_segments(sleep_manager_t *manager, uint32_t current_time);
+typedef struct {
+    void (*sleep_enter)(uint32_t state);                                   /* 新建睡眠段 */
+    void (*sleep_end)(uint32_t state);                                     /* 睡眠段结束，在 sync 之后调用 */
+    int (*sync)(void);                                                     /* 睡眠段结束或关机低电：立即同步给 MCU */
+    bool (*is_today)(uint32_t utc);                                        /* 时间点是否在本地今天 */
+    bool (*in_ideal_time)(uint32_t utc);                                   /* 时间点是否在理想睡眠时间段内 */
+    bool (*overlaps_ideal_time)(uint32_t start_utc, uint32_t end_utc);     /* 睡眠段是否与理想睡眠时间段重叠 */
+} sleep_manager_ops_t;
+void sleep_manager_register_ops(const sleep_manager_ops_t *ops);
 bool sleep_manager_has_new_data(sleep_manager_t *manager);
-void sleep_param_init(sleep_param_t *sleep_param);
+void sleep_manager_update_sleep_type(sleep_manager_t *manager);
+void sleep_param_set(sleep_param_t *sleep_param);
 sleep_param_t *get_sleep_param();
 
 #endif /* SLEEP_MANAGER_H */

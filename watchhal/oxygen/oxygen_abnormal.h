@@ -1,9 +1,12 @@
 #ifndef __HAL_OXYGEN_ABNORMAL_H__
 #define __HAL_OXYGEN_ABNORMAL_H__
 
+#include "sensor_board_api.h"
+
 #ifdef USE_SPO2_ALGO
 
 typedef struct __attribute__((packed)) {
+    uint16_t tag;
     uint8_t spo2_abnormal_cnt_thr;
     uint8_t spo2_danger_thr;
     uint8_t spo2_slight_high_thr;

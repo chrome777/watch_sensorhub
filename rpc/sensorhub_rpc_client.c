@@ -38,6 +38,7 @@
 #include "sensorhub_rpc.h"
 #include "sensor.h"
 #include "sensorhub_rpc_client.h"
+#include "chained_chunk_buffer_sync.h"
 #if 0
 static void dump_buf(unsigned address, uint8_t *buf, unsigned int cnt)
 {
@@ -66,10 +67,212 @@ int sensorhub_rpc_client_send_recv(uint32_t func_id, void *in_data, size_t in_si
     return 0;
 }
 
+#if 0 //这种写法改写成rpc_send_struct_with_data的优化写法。兼容更多type
+/*
+ * sensorhub_rpc_send_data指给mcu订阅sensor的接口使用，因为mcu收到消息以后，mcu要调用自己注册的node->callback函数，这个函数是mcu的函数。
+ * r_buf的内容结构： SensorType(sizeof enum) + (struct sensor_dat_point_t) + (struct sensor_dat_point_t) ....共r_count个数据，
+ * 目前r_buf已经做到cacheline对齐了。但数据的长度是小于512还是大于512不一定。
+ */
 int sensorhub_rpc_send_data(uint32_t type, uint32_t count, char *data, uint32_t data_size, void *ap_callback_address)
 {
     rpc_shub_sensor_data_t sensor_data;
     int func_ret = -1;
+
+    if (data == NULL || data_size == 0) {
+        return -1;
+    }
+
+    sensor_data.data = data; /* 默认初始按嵌套指针的写法 */
+    sensor_data.type = type;
+    sensor_data.data_size = data_size;
+    sensor_data.count = count;
+    sensor_data.callback_func_address = ap_callback_address;
+
+    /*
+     * 要不要使用rpc call带data内存指针刷cache的方式发送是上层决定的，
+     * case 1: 如果上层觉得自己数据大必须嵌套指针，自己做好cacheline对齐的要求
+     * case 2: 如果上层觉得自己数据量少，不想苛刻的要求必须分配的栈地址必须cacheline(32字节)对齐，分配buf就不需要cacheline对齐
+     * 所以这个函数不是靠数据长度去区分处理，而是看cacheline对齐要求去处理不同的分支。
+     */
+    if (IS_CACHELINE_ALIGNED(data) && IS_CACHELINE_ALIGNED(data_size)) {
+        /* case1: Cache操作要求地址和长度均按32字节对齐，避免因长度未对齐导致刷cacheline的时候，跨cacheline被改写，导致内存越界 */
+        clean_dcache_range(data, CACHELINE_ALIGN_UP(data_size));
+        sasos_rpc_call_func_with_reply(RPC_TYPE_SENSORHUB, SENSORHUB_RPC_SEND_DATA_TYPE, (void *)&sensor_data, sizeof(sensor_data), &func_ret, sizeof(func_ret));
+        return func_ret;
+    }
+
+    //case2:
+    size_t req_sz = sizeof(rpc_shub_sensor_data_t) + data_size;
+    assert(req_sz < SHUB_RPC_COPY_MAX_SIZE);
+
+    uint8_t tmp_data[req_sz];
+    rpc_shub_sensor_data_t *req = (rpc_shub_sensor_data_t *)(uintptr_t)tmp_data;
+    sensor_data.data = NULL; /* 非嵌套指针，内嵌in_data数组，需要vcom复制发送，可以不cacheline对齐 */
+    memcpy(req, &sensor_data, sizeof(rpc_shub_sensor_data_t));
+    memcpy(req->in_data, data, data_size);
+    sasos_rpc_call_func_with_reply(RPC_TYPE_SENSORHUB, SENSORHUB_RPC_SEND_DATA_TYPE, (void *)req, req_sz, &func_ret, sizeof(func_ret));
+
+    return func_ret;
+}
+#endif
+
+/*
+     参数	含义
+    rpc_type	RPC 类型
+    func_type	RPC 函数 ID
+    header	RPC 结构体地址
+    header_size	固定结构体部分大小，不包含柔性数组
+    data_ptr_offset	data 指针成员在结构体中的偏移
+    data	真正需要传输的数据地址
+    data_size	数据长度
+    mode	Inline 或 Pointer
+    func_ret	RPC 返回值
+    ret_size	返回值大小
+
+    注意，这里 data_ptr_offset 通过 offsetof() 获取，不需要手工计算。
+
+    eg:
+    rpc_send_struct_with_data(
+        RPC_TYPE_SENSORHUB,
+        SENSORHUB_RPC_SEND_DATA_TYPE,
+        &sensor_data,
+        offsetof(rpc_shub_sensor_data_t, in_data),
+        offsetof(rpc_shub_sensor_data_t, data),
+        data,
+        data_size,
+        RPC_DATA_MODE_INLINE,
+        &func_ret,
+        sizeof(func_ret));
+
+    适用于个各种结构体。head部分可以任意不同。
+    typedef struct {
+        uint32_t command;   //header指到这里
+        uint32_t flags;
+        void *data;
+        uint32_t data_size; //header_size算到in_data前都是header
+        uint8_t in_data[0]; //必须最后一个
+    } rpc_audio_data_t;
+
+
+     typedef struct {
+         uint32_t sensor_type; //header指到这里
+         uint32_t timestamp;
+         uint32_t count;
+         void *data;
+         uint32_t data_size;  //header_size算到in_data前都是header
+         uint8_t in_data[0];  //必须最后一个
+     } rpc_sensor_data_t;
+ */
+int rpc_send_struct_with_data(
+    uint32_t rpc_type,      //eg: RPC_TYPE_SENSORHUB
+    uint32_t func_type,     //eg: SENSORHUB_RPC_SEND_DATA_TYPE,
+    const void *header,     //eg: &sensor_data,
+    size_t header_size,     //offsetof(rpc_shub_sensor_data_t, in_data),
+    size_t data_ptr_offset, //offsetof(rpc_shub_sensor_data_t, data),
+    const void *data,       //真正需要传输的上层给的数据地址
+    size_t data_size,       //数据长度
+    rpc_data_mode_t mode,   //Inline 或 Pointer
+    int *func_ret,          //RPC 返回值变量， eg: &func_ret
+    size_t func_ret_size)   //返回值大小空间, eg: sizeof(func_ret)
+{
+    int ret = -1;
+    void *data_ptr = NULL;  //真正需要传输的上层给的数据地址
+
+    if (header == NULL || data == NULL || data_size == 0) {
+        return ret;
+    }
+
+    /* Check the data pointer member position */
+    if (data_ptr_offset > header_size || sizeof(data_ptr) > header_size - data_ptr_offset) {
+        return ret;
+    }
+
+    /*
+     * 上层决定的要不要使用rpc call带data内存指针刷cache的方式发送.
+     * case 1: 如果上层觉得自己数据大必须嵌套指针，自己做好cacheline对齐的要求
+     * case 2: 如果上层觉得自己数据量少，不想苛刻的要求必须分配的栈地址必须cacheline(32字节)对齐，分配buf就不需要cacheline对齐
+     * 所以这个函数不是靠数据长度去区分处理，而是看cacheline对齐要求去处理不同的分支。
+     */
+    //case 1
+    if (mode == RPC_DATA_MODE_POINTER) {
+        /* External data must satisfy cacheline alignment */
+        if (!IS_CACHELINE_ALIGNED(data) || !IS_CACHELINE_ALIGNED(data_size)) {
+            return ret;
+        }
+
+        /* Verify the pointer in header */
+        memcpy(&data_ptr,  (const uint8_t *)header + data_ptr_offset, sizeof(data_ptr));
+        if (data_ptr != data) {
+            return ret;
+        }
+
+        /* Clean external data cache */
+        clean_dcache_range(data, data_size);
+
+        /* Send only the fixed header */
+        sasos_rpc_call_func_with_reply(
+            rpc_type,
+            func_type,
+            (void *)header,
+            header_size,
+            func_ret,
+            func_ret_size);
+
+        return func_ret ? *func_ret : 0;
+    }
+
+    //case 2
+    if (mode == RPC_DATA_MODE_INLINE) {
+        size_t req_size;
+
+        /* Prevent size overflow and buffer overflow */
+        if (header_size > SHUB_RPC_COPY_MAX_SIZE || data_size > SHUB_RPC_COPY_MAX_SIZE - header_size) {
+            return ret;
+        }
+
+        req_size = header_size + data_size;
+
+        uint8_t tmp_data[SHUB_RPC_COPY_MAX_SIZE];
+
+        /* Copy fixed structure */
+        memcpy(tmp_data, header, header_size);
+
+        /* Clear external pointer in copied structure */
+        data_ptr = NULL;
+        memcpy(tmp_data + data_ptr_offset, &data_ptr, sizeof(data_ptr));
+
+        /* Append actual data */
+        memcpy(tmp_data + header_size, data, data_size);
+
+        /* Send complete inline message */
+        sasos_rpc_call_func_with_reply(
+            rpc_type,
+            func_type,
+            tmp_data,
+            req_size,
+            func_ret,
+            func_ret_size);
+
+        return func_ret ? *func_ret : 0;
+    }
+
+    return ret;
+}
+
+/*
+ * sensorhub_rpc_send_data指给mcu订阅sensor的接口使用，因为mcu收到消息以后，mcu要调用自己注册的node->callback函数，这个函数是mcu的函数。
+ * r_buf的内容结构： SensorType(sizeof enum) + (struct sensor_dat_point_t) + (struct sensor_dat_point_t) ....共r_count个数据，
+ * 目前r_buf已经做到cacheline对齐了。但数据的长度是小于512还是大于512不一定。
+ */
+int sensorhub_rpc_send_data(uint32_t type, uint32_t count, char *data, uint32_t data_size, void *ap_callback_address)
+{
+    rpc_shub_sensor_data_t sensor_data = {0};
+    int func_ret = -1;
+    rpc_data_mode_t mode = RPC_DATA_MODE_INLINE;
+
+    if (data == NULL || data_size == 0) {
+        return -1;
+    }
 
     sensor_data.type = type;
     sensor_data.data = data;
@@ -77,10 +280,21 @@ int sensorhub_rpc_send_data(uint32_t type, uint32_t count, char *data, uint32_t 
     sensor_data.count = count;
     sensor_data.callback_func_address = ap_callback_address;
 
-    // dump_buf((unsigned)data, (uint8_t *)data, (unsigned int)data_size);
-    clean_dcache_range(data, data_size);
-    sensorhub_rpc_client_send_recv(SENSORHUB_RPC_SEND_DATA_TYPE, &sensor_data, sizeof(sensor_data), &func_ret, sizeof(int));
-    return func_ret;
+    if (IS_CACHELINE_ALIGNED(data) && IS_CACHELINE_ALIGNED(data_size)) {
+        mode = RPC_DATA_MODE_POINTER;
+    } else {
+        mode = RPC_DATA_MODE_INLINE;
+    }
+
+    return RPC_SEND_STRUCT_DATA(
+        RPC_TYPE_SENSORHUB,
+        SENSORHUB_RPC_SEND_DATA_TYPE,
+        &sensor_data,
+        rpc_shub_sensor_data_t,
+        data,
+        data_size,
+        mode,
+        &func_ret);
 }
 
 int sensorhub_rpc_send_compass_calibration_data(void *data)
@@ -137,18 +351,24 @@ void sensorhub_rpc_send_ag_raw_data(uint32_t data_size, char *data)
     sensorhub_rpc_client_send(SENSORHUB_RPC_SEND_AG_RAW_DATA_TYPE, &buffer_data, sizeof(buffer_data));
 }
 
-int sensorhub_rpc_send_sleep_data(void)
+int sensorhub_rpc_sync_sleep_frame(const void *frame)
 {
-    rpc_shub_sleep_data_t sleep_data = { 0 };
+    const chained_chunk_buffer_sync_frame_t *f = (const chained_chunk_buffer_sync_frame_t *)frame;
+    if (f->payload_ptr) {
+        const chained_chunk_buffer_payload_t *payload = (const chained_chunk_buffer_payload_t *)f->payload_ptr;
+        clean_dcache_range(payload, sizeof(chained_chunk_buffer_payload_t));
+    }
+    int result = -1;
+    sensorhub_rpc_client_send_recv(SENSORHUB_RPC_SYNC_SLEEP_FRAME, (void *)f, sizeof(*f),
+                                   &result, sizeof(result));
+    return result;
+}
 
-    get_sleep_data_ptr(&sleep_data);
-
-    clean_dcache_range(sleep_data.records,  sleep_data.rec_count * sizeof(sleep_state_record_t));
-    clean_dcache_range(sleep_data.segments,  sleep_data.seg_count * sizeof(sleep_segment_t));
-    int func_ret = -1;
-    sensorhub_rpc_client_send_recv(SENSORHUB_RPC_SLEEP_DATA_TRANS, &sleep_data, sizeof(rpc_shub_sleep_data_t), &func_ret, sizeof(int));
-    SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_INFO, "[sleep] %s: shub -> ap, func_ret = %d", __func__, func_ret);
-    return func_ret;
+int sensorhub_rpc_sync_sleep_end(void)
+{
+    int result = -1;
+    sensorhub_rpc_client_send_recv(SENSORHUB_RPC_SYNC_SLEEP_END, NULL, 0, &result, sizeof(result));
+    return result;
 }
 
 void sensorhub_rpc_enter_sleep_cb(uint32_t status)
@@ -201,25 +421,63 @@ void sensorhub_rpc_send_debug_data(char *data, uint32_t data_size)
 
 void sensorhub_rpc_send_oneday_sensor_data(uint16_t tag, char *data, uint32_t data_size)
 {
-    rpc_shub_ctrl_info_t oneday_sensor_data;
+    rpc_shub_sensor_data_t sensor_data = {0};
+    int func_ret = -1;
+    rpc_data_mode_t mode = RPC_DATA_MODE_INLINE;
 
-    oneday_sensor_data.tag = tag;
-    oneday_sensor_data.data = data;
-    oneday_sensor_data.size = data_size;
+    if (data == NULL || data_size == 0) {
+        return;
+    }
 
-    clean_dcache_range(data, data_size);
-    sensorhub_rpc_client_send(SENSORHUB_RPC_SEND_ONEDAY_SENSOR_DATA, &oneday_sensor_data, sizeof(oneday_sensor_data));
+    sensor_data.type = tag;
+    sensor_data.data = data;
+    sensor_data.data_size = data_size;
+
+    if (IS_CACHELINE_ALIGNED(data) && IS_CACHELINE_ALIGNED(data_size)) {
+        mode = RPC_DATA_MODE_POINTER;
+    } else {
+        mode = RPC_DATA_MODE_INLINE;
+    }
+
+    RPC_SEND_STRUCT_DATA(
+        RPC_TYPE_SENSORHUB,
+        SENSORHUB_RPC_SEND_ONEDAY_SENSOR_DATA,
+        &sensor_data,
+        rpc_shub_sensor_data_t,
+        data,
+        data_size,
+        mode,
+        &func_ret);
 }
 
 void sensorhub_rpc_send_buffer_data(char *data, uint32_t data_size)
 {
-    rpc_shub_ctrl_info_t buffer_data;
+    rpc_shub_sensor_data_t sensor_data = {0};
+    int func_ret = -1;
+    rpc_data_mode_t mode = RPC_DATA_MODE_INLINE;
 
-    buffer_data.data = data;
-    buffer_data.size = data_size;
+    if (data == NULL || data_size == 0) {
+        return;
+    }
 
-    clean_dcache_range(data, data_size);
-    sensorhub_rpc_client_send(SENSORHUB_RPC_SEND_BUFFER_DATA, &buffer_data, sizeof(buffer_data));
+    sensor_data.data = data;
+    sensor_data.data_size = data_size;
+
+    if (IS_CACHELINE_ALIGNED(data) && IS_CACHELINE_ALIGNED(data_size)) {
+        mode = RPC_DATA_MODE_POINTER;
+    } else {
+        mode = RPC_DATA_MODE_INLINE;
+    }
+
+    RPC_SEND_STRUCT_DATA(
+        RPC_TYPE_SENSORHUB,
+        SENSORHUB_RPC_SEND_BUFFER_DATA,
+        &sensor_data,
+        rpc_shub_sensor_data_t,
+        data,
+        data_size,
+        mode,
+        &func_ret);
 }
 
 void sensorhub_rpc_send_abnormal_data(uint32_t tag, uint32_t timestamp, uint32_t data)

@@ -7,6 +7,7 @@
 #include "shub_rpc_ap.h"
 #include "sensorhub_interface.h"
 #include "sensorhub_rpc_client.h"
+#include "sleep/sleep.h"
 #else
 #include "sensor_algo_data.h"
 #endif
@@ -154,7 +155,7 @@ static uint32_t debug_frame_cnt;
  * 400ms -> ppg = 80 * sizeof(uint32_t) = 320bytes; acc = 20 * 3 * sizeof(int16_t) = 120bytes.
  * 1min = (320 + 120) * (60*1000/400) = 64.5k.
  */
-static hr_sensor_ppg_debug_data_t ppg_debug_data[HR_SENSOR_DEBUG_DATA_LEN] __attribute__ ((aligned(32)));
+static hr_sensor_ppg_debug_data_t ppg_debug_data[HR_SENSOR_DEBUG_DATA_LEN];
 
 void fill_debug_data(SensorDevice *dev, void *hr_ppg_data, void *acc_data, uint32_t acc_num, uint64_t last_timestamp)
 {
@@ -406,9 +407,11 @@ void sensor_algo_heartrate_out(SensorType type, void *data)
                 if (hr_val == 0) {
                     return;
                 }
+#ifdef CONFIG_ALG_SLEEP_INTEGRATION
                 else if (is_sleep()) {
                     heartrate_result.x = (float)smooth_hr_value(hr_val);
                 }
+#endif
                 else {
                     heartrate_result.x = (float)hr_val;
                 }

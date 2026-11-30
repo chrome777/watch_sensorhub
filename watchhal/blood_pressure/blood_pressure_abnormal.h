@@ -7,10 +7,12 @@
 #include "sensorhub_private.h"
 #include "sensorhub_task.h"
 #include "sensorhub_24h_task.h"
+#include "sensor_board_api.h"
 
 #if defined(USE_VP_ALGO) && (USE_LV_WATCH_BLOOD_PRESSURE)
 
 typedef struct __attribute__((packed)) {
+    uint16_t tag;
     uint8_t bp_abnormal_cnt_thr;
     uint8_t sbp_high_thr;
     uint8_t sbp_low_thr;

@@ -9,7 +9,10 @@ extern "C" {
 #include <stdint.h>
 #include <stdbool.h>
 #include "sensor.h"
+#include "sleep_utils.h"
 #include "sleep_manager.h"
+#include "chained_chunk_buffer_sync.h"
+#include "sleep_sync.h"
 #include "sensorhub_private.h"
 
 /**********************
@@ -25,13 +28,9 @@ extern "C" {
 *********************/
 
 #define SLEEP_MAX_PERIODS 21                    // 一天睡眠最多不会超过21段
-#define SLEEP_AWAKE_DEEPSLEEP_MAX_TIME  5400    //1.5hour, if awake or deepsleep keep more than 1.5h,it is invalid
-#define SEC_IN_ONE_DAY                  (86400)
-#define SLEEP_UPDATE_1_MIN              (60)    //3 MIN
 #define SLEEP_MAX_CNT    100
 #define MAX_SLEEP_SEGMENTS 5                    // 一天最多支持5段睡眠（可调整）
 
-#define TIMESTAMP_2_DATETIME(second, date)      seconds_to_time(second, date)
 #ifndef CB_FUNC
 typedef void (*CB_FUNC)(void *para);
 #endif
@@ -122,14 +121,15 @@ typedef enum {
 bool falcon_sensorhub_sensor_data_test_flag_get(void);
 void sleep_execute_shell_cmd(sleep_cmd_type_t cmd);
 uint32_t align_to_minute(uint32_t utc_seconds);
-sleep_error_t get_sleep_data_ptr(rpc_shub_sleep_data_t *sleep_data);
-void send_sleep_data_to_ap(void);
-int sensorhub_sync_sleep_data_during_setup(rpc_shub_sleep_data_t *sleep_data);
+void sleep_init(void);
+int sensorhub_receive_sleep_frame(const chained_chunk_buffer_sync_frame_t *frame);
+int sensorhub_finish_sleep_restore(void);
+void sensorhub_set_sleep_synctime(uint32_t synctime);
 void terminate_sleep_on_low_battery_or_shutdown(void);
 void set_sleep_set_info(sleep_setting_info_t *info);
 void set_sleep_set_monitor_on_off(uint32_t on_or_off);
 void ui_out_of_sleep_event(void);
-void check_sleep_data_update(void);
+void flush_unsynced_sleep_data(void);
 bool is_sleep(void);
 void sensorhub_sync_sleep_param(sleep_param_t *sleep_param);
 

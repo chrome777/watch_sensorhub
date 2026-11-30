@@ -17,8 +17,6 @@ typedef struct {
     uint8_t today_min;
     uint8_t today_max;
     uint8_t now_heartRateVal;
-    uint8_t static_hr_high_thr;
-    uint8_t static_hr_low_thr;
     float hr_avg;
     uint32_t hr_avg_cnt;
     uint32_t d_rest;
@@ -31,7 +29,7 @@ typedef struct {
     uint32_t g_heartrate_now_timestamp;
     data_details_per_hour detailsValue[CACHE_DATA_IN_DAYS * HOUR_DATA_IN_ONE_DAY];
     data_max_min_per_hour bestValue[HOUR_DATA_IN_ONE_DAY];
-} oneday_hr_data_t;
+} __attribute__((aligned(CACHELINE_SIZE))) oneday_hr_data_t;
 
 extern oneday_hr_data_t oneday_hr_data;
 

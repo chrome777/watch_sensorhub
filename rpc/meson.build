@@ -16,6 +16,7 @@ shub_rpc_inc = include_directories(
   'include',
   '../sensor_drv/barometric_sensor',
   '../sensor_drv/hr_sensor',
+  '../libsensoralg/sleep',
   '../watchhal',
   '../watchhal/blood_glucose',
   '../watchhal/blood_pressure',

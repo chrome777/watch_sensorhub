@@ -1,6 +1,9 @@
 sleep_src = files(
+    'chained_chunk_buffer.c',
+    'chained_chunk_buffer_sync.c',
     'sleep.c',
     'sleep_manager.c',
+    'sleep_sync.c',
     'sleep_utils.c',
 )
 

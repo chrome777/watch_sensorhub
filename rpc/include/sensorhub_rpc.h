@@ -5,11 +5,63 @@
 #include "sensor_types.h"
 #include "sensor_service.h"
 #include "sensorhub_common_interface.h"
-#include "sleep/sleep.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/*
+ * 参考 sasos的rpc_call-> sas_mux_send_frame() 对每个字符的转义的要求。会动态增加更多字符给ipc发出去，所以下面按最差的情况估算rpc call能发出去的数据量最大limit
+ *
+ * 传给rpc_call的数据长度data_len。
+ * 1. rpc call 级别的栈：  size_t req_sz = sizeof(rpc_request_t) + in_bytes < SAS_MUX_MEMB_SIZE;
+ * 2. sas_mux_send_frame级别的栈： char memb[SAS_MUX_MEMB_SIZE = 1024];
+ *
+ *    memb转义后生出来的len不可以超过1024+4， 所以能支持的有效数据len <= (sizeof(memb) - overhead) / 2
+ *    frame_type == 0:   (1024+4 - 2) / 2 = 513
+ *    frame_type != 0:   (1024+4 - 4) / 2 = 512
+ * 所以req_sz < 512
+ *     in_bytes < SHUB_RPC_COPY_MAX_SIZE = 512 - sizeof(rpc_request_t)
+ *
+ * RPC COPY模式最大业务数据长度 rpc.h
+ * #define SHUB_RPC_COPY_MAX_SIZE      (SAS_MUX_MEMB_SIZE - sizeof(rpc_request_t)) //发rpc call，用这个宏比较。
+ * #define SHUB_RPC_REPLY_MAX_SIZE     (SAS_MUX_MEMB_SIZE - sizeof(rpc_reply_t))   //reply 需要按这个宏比较。
+ *
+ * data 在 rpc_reply_t 中的偏移之后，还剩多少字节可用
+ * #define SHUB_RPC_REPLY_DATA_MAX_LEN      (SHUB_RPC_REPLY_MAX_SIZE - offsetof(rpc_reply_t, reply_data.data))
+ */
+
+#define RPC_SEND_STRUCT_DATA(rpc, func, pReq, type, data, len, mode, pFunc_ret) \
+    rpc_send_struct_with_data(                    \
+        rpc, func,                                 \
+        pReq,                                    \
+        offsetof(type, in_data),                   \
+        offsetof(type, data),                      \
+        data, len, mode,                           \
+        pFunc_ret, sizeof(*(pFunc_ret)))
+
+
+/*
+ * 通用RPC数据接收宏，兼容不同结构体布局。
+ * 有in_data成员时，使用offsetof(type, in_data)作为固定头长度；
+ * 无in_data成员时，使用sizeof(type)作为固定头长度。
+ * 数据指针和长度成员通过ptr、len指定。
+ */
+#define RPC_RECV_STRUCT_DATA(req, type, header, ptr, len, result) \
+    rpc_recv_struct_with_data(                                   \
+        (req)->func_id,                                          \
+        (req)->in_data,                                          \
+        (req)->in_bytes,                                         \
+        (header),                                                \
+        offsetof(type, ptr),                                     \
+        offsetof(type, len),                                     \
+        (result))
+
+typedef struct {
+    void *data;
+    uint32_t data_size;
+    int is_inline;
+} rpc_recv_data_t;
 
 typedef enum {
     /* RPC server */
@@ -44,7 +96,7 @@ typedef enum {
     SENSORHUB_RPC_SLEEP_UI_END_EVENT,               /* 27 */
     SENSORHUB_RPC_SYNC_SLEEP_SETTING,               /* 28 */
     SENSORHUB_RPC_GET_SLEEP_DISPLAY_PAGE,           /* 29 */
-    SENSORHUB_RPC_SYNC_SLEEP_DATA_DURING_STARTUP,   /* 30 */
+    SENSORHUB_RPC_SYNC_SLEEP_FRAME_DURING_STARTUP,  /* 30 */
     SENSORHUB_RPC_SYNC_STEPS,                       /* 31 */
     SENSORHUB_RPC_SYNC_AUTO_DETECT_ENABLE,          /* 32 */
     SENSORHUB_RPC_NEED_BAROMETER,                   /* 33 */
@@ -64,6 +116,8 @@ typedef enum {
     SENSORHUB_RPC_SYNC_ACTIVITY_RECOGNIZER_ENABLE,  /* 47 */
     SENSORHUB_RPC_SYNC_AMBIENT_MODE_ENABLE,         /* 48 */
     SENSORHUB_RPC_SET_HEART_ABNORMAL_PARAM,         /* 49 */
+    SENSORHUB_RPC_SEND_SLEEP_SYNC_TIME,             /* 50 */
+    SENSORHUB_RPC_SYNC_SLEEP_END_DURING_STARTUP,    /* 51 */
 
     /* RPC client */
     SENSORHUB_RPC_MIDDLE        = 128,
@@ -77,13 +131,19 @@ typedef enum {
     SENSORHUB_RPC_SEND_BUFFER_DATA,                 /* 135 */
     SENSORHUB_RPC_SLEEP_ENTER_CB,                   /* 136 */
     SENSORHUB_RPC_SLEEP_END_CB,                     /* 137 */
-    SENSORHUB_RPC_SLEEP_DATA_TRANS,                 /* 138 */
+    SENSORHUB_RPC_SYNC_SLEEP_FRAME,                 /* 138 */
     SENSORHUB_RPC_SEND_INPUT_DATA_TYPE,             /* 139 */
     SENSORHUB_RPC_SEND_AG_RAW_DATA_TYPE,            /* 140 */
     SENSORHUB_RPC_SEND_HEART_ABNORMAL_DATA,         /* 141 */
+	SENSORHUB_RPC_SYNC_SLEEP_END,                   /* 142 */
     /* Add new function id here */
     //SENSORHUB_RPC_MAX
 } rpc_shub_function_id_t;
+
+typedef enum {
+    RPC_DATA_MODE_INLINE,     /* 数据放在结构体后面 */
+    RPC_DATA_MODE_POINTER,    /* 数据通过外部指针传递 */
+} rpc_data_mode_t;
 
 typedef enum {
     SET_24H_MONITOR_START_OR_CLOSE,
@@ -208,10 +268,13 @@ typedef struct {
 
 typedef struct {
     uint32_t type;
-    void *data;
+    uint32_t count; //data的内容结构： SensorType(sizeof enum) + (struct sensor_dat_point_t) + (struct sensor_dat_point_t) ....共count个数据，所以count需要传给mcu。
+    void *callback_func_address; //sensor存了mcu的一个函数指针。sensorhub不会用他，sensor把订阅的数据发给mcu的时候。通知mcu用mcu自己的函数执行解析这段数据。
+    void *data;  /* data = null: rpc call 不包含内存指针，数据在in_data[]数组中，数组的长度是data_size, data_size定为小于512的极限值。
+                  * data != null:rpc all 包含内存指针，data的start和data_size必须要cacheline对齐, 代码要先检查 IS_CACHELINE_ALIGNED()
+                  */
     uint32_t data_size;
-    uint32_t count;
-    void *callback_func_address;
+    uint8_t in_data[0]; //必须放在结构体的最后。长度是data_size
 } rpc_shub_sensor_data_t;
 
 typedef struct {
@@ -262,10 +325,12 @@ typedef struct {
         rpc_shub_sensor_info_t sensor_info;
         rpc_shub_calibration_info_t calibration_info;
         rpc_shub_common_info_t common_info;
-        rpc_shub_sleep_data_t sleep_data;
         rpc_shub_screen_on_off_info_t screen_on_off_info;
     };
 } rpc_shub_reply_data_t;
+_Static_assert(sizeof(rpc_shub_reply_data_t) < SHUB_RPC_REPLY_DATA_MAX_LEN,
+                "rpc_shub_reply_data_t: union size must be < SHUB_RPC_REPLY_DATA_MAX_LEN bytes");
+
 
 typedef struct {
     air_pressure_info_t info;

@@ -4,21 +4,33 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
-#include "sensor.h"
-#include "sensorhub_private.h"
-#include "../../component/include/lv_ll.h"
+
+/* 时间单位。 */
+#define SEC_IN_ONE_HOUR (60 * 60)
+#define SEC_IN_ONE_DAY  (86400)
+
+/* 默认夜间范围：23:00 到次日 07:00。 */
+#define SLEEP_NIGHT_START_HOUR 23
+#define SLEEP_NIGHT_END_HOUR   7
+
+/* 状态持续时间上限及更新间隔。 */
+#define SLEEP_AWAKE_DEEPSLEEP_MAX_TIME 5400
+#define SLEEP_UPDATE_1_MIN            (60)
+
+/* 已同步且已结束的段保留 24 小时；7 天兜底不区分同步与结束状态。 */
+#define SLEEP_SYNCED_SEGMENT_KEEP_S SEC_IN_ONE_DAY
+#define SLEEP_UNSYNCED_KEEP_S       (7u * SEC_IN_ONE_DAY)
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /* 时间工具函数 */
-#define SEC_IN_ONE_HOUR (60 * 60)
 
 /**
  * @brief 判断指定时间是否为夜间时间
  * @param utc_time UTC时间戳（秒）
- * @return true表示夜间时间（22:00-07:00），false表示白天时间
+ * @return true表示夜间时间（23:00-07:00），false表示白天时间
  */
 bool sleep_is_night_time(uint32_t utc_time);
 
@@ -110,28 +122,6 @@ void format_duration_readable(uint32_t duration_s, char *buffer, size_t buffer_s
  */
 void format_timestamp_readable(uint32_t timestamp, char *buffer, size_t buffer_size);
 
-
-enum {
-    SLEEP_LOG_LEVEL_ERROR   = 100,
-    SLEEP_LOG_LEVEL_WARNING = 200,
-    SLEEP_LOG_LEVEL_INFO    = 300,
-    SLEEP_LOG_LEVEL_DEBUG   = 400,
-    SLEEP_LOG_LEVEL_VERBOSE = 500
-};
-
-#define SLEEP_LOG_GLOBAL_LEVEL SLEEP_LOG_LEVEL_INFO
-
-#define SLEEP_DEBUG_LOG(logLevel, fmt, ...)                 \
-        do {                                                    \
-            if (logLevel <= SLEEP_LOG_GLOBAL_LEVEL)                                   \
-            printf("%s %s " fmt "\n", "->>[sleep]", __func__, ## __VA_ARGS__); \
-        } while (0)
-
-#define SLEEP_LOGE(fmt, ...) SLEEP_DEBUG_LOG(SLEEP_LOG_LEVEL_ERROR, fmt, ## __VA_ARGS__)
-#define SLEEP_LOGW(fmt, ...) SLEEP_DEBUG_LOG(SLEEP_LOG_LEVEL_WARNING, fmt, ## __VA_ARGS__)
-#define SLEEP_LOGI(fmt, ...) SLEEP_DEBUG_LOG(SLEEP_LOG_LEVEL_INFO, fmt, ## __VA_ARGS__)
-#define SLEEP_LOGD(fmt, ...) SLEEP_DEBUG_LOG(SLEEP_LOG_LEVEL_DEBUG, fmt, ## __VA_ARGS__)
-#define SLEEP_LOGV(fmt, ...) SLEEP_DEBUG_LOG(SLEEP_LOG_LEVEL_VERBOSE, fmt, ## __VA_ARGS__)
 
 /**
  * @brief 判断UTC时间是否在今天六点前

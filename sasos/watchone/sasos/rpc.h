@@ -12,6 +12,10 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+/* Defined in sas_mux.h */
+
+#define SAS_MUX_MEMB_SIZE 512
+
 typedef int32_t rpc_status_t;
 
 #define RPC_SUCCESS                     ((rpc_status_t)0)
@@ -182,6 +186,12 @@ typedef struct {
     uint8_t in_data[0];
 } rpc_request_t;
 
+/*
+ * Maximum business payload(<in_bytes> of rpc_call()) that is GUARANTEED to
+ * be delivered by a single RPC frame.
+ */
+#define SHUB_RPC_COPY_MAX_SIZE      (SAS_MUX_MEMB_SIZE - sizeof(rpc_request_t))
+
 typedef struct {
     size_t size;
     uint8_t data[0]; /* The data is appended after size. */
@@ -196,6 +206,15 @@ typedef struct {
     rpc_status_t return_val;        /* rpc calling return value. */
     reply_data_t reply_data;        /* The reply data will be handled by rpc callers. */
 } rpc_reply_t;
+
+/*
+ * Maximum business reply data(reply->reply_data.size of rpc_reply()) that
+ * is GUARANTEED to be delivered by a single RPC frame.
+ */
+#define SHUB_RPC_REPLY_MAX_SIZE     (SAS_MUX_MEMB_SIZE - sizeof(rpc_reply_t))
+
+/* size of reply_data.data in rpc_reply_t */
+#define SHUB_RPC_REPLY_DATA_MAX_LEN      (SHUB_RPC_REPLY_MAX_SIZE - offsetof(rpc_reply_t, reply_data.data))
 
 #ifndef ARRAY_SIZE
 #define ARRAY_SIZE(a)                (sizeof(a) / sizeof((a)[0]))
@@ -218,7 +237,9 @@ int sasos_rpc_connect(void);
  * type:       rpc type.
  * func_id:    function ID: a rpc type includes multiple function IDs.
  * in:         the inputting content which will be transmitted to the other peer.
- * in_bytes:   the size of input data.
+ * in_bytes:   the size of input data. GUARANTEED maximum is
+ *             SHUB_RPC_COPY_MAX_SIZE bytes per call; larger input
+ *             triggers an assert.
  * out_vec:    outputting array.
  * out_len:    the number of elements in the out_vec.
  */
@@ -237,6 +258,12 @@ rpc_status_t sasos_rpc_call(rpc_thread_id_t thread_id,
                    in, in_bytes, \
                    (rpc_outvec_t *)NULL, 0)
 
+/*
+ * Send the reply of an RPC request back to the peer. The maximum business
+ * reply data(reply->reply_data.size) that is GUARANTEED to be delivered
+ * is SHUB_RPC_REPLY_MAX_SIZE bytes; larger data triggers an assert in
+ * rpc_reply().
+ */
 void sasos_rpc_reply(rpc_reply_t *reply, rpc_status_t status);
 
 /*

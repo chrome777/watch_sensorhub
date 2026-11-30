@@ -19,14 +19,54 @@ extern "C" {
       return -1;
     }
 
+    typedef struct {
+        uint32_t state;
+        uint32_t time;
+    } __attribute__((aligned(CACHELINE_SIZE))) sleep_state_record_t;
+
+    typedef struct {
+        sleep_state_record_t records[RECORD_LIST_CAPACITY] __attribute__((aligned(CACHELINE_SIZE)));
+        uint32_t count;
+    } record_list_t;
+
+    CACHELINE_ASSERT(record_list_t);
+
     typedef struct
     {
      uint32_t cmd;
      uint32_t len;
      uint8_t data[100];
-    } ipc_msg_t;
+    } __attribute__((aligned(CACHELINE_SIZE))) ipc_msg_t;
 
-    DECLARE_CACHELINE_BUFFER(tx_buffer, sizeof(ipc_msg_t) * 3) = {0}; //类似于 uint8_t fifo_data_buf[CACHELINE_ALIGN_UP(200)] __attribute__ ((aligned(CACHELINE_SIZE))) = {0};
+    CACHELINE_ASSERT(ipc_msg_t);
+
+    静态分配cacheline对齐举例：
+    DECLARE_CACHELINE_BUFFER(record_list_t, sizeof(record_list_t)) = {0}; //类似于 uint8_t fifo_data_buf[CACHELINE_ALIGN_UP(200)] __attribute__ ((aligned(CACHELINE_SIZE))) = {0};
+
+    动态分配cacheline对齐举例：
+    r_buf = (char *)memalign(CACHELINE_SIZE, CACHELINE_ALIGN_UP(data_size));
+
+
+     //invalidate_dcache_range and clean_dcache 加地址和size 运行时检查cacheline对齐。
+     void clean_dcache_range(const void *addr, size_t size)
+     {
+         if (!IS_CACHELINE_ALIGNED(addr))
+         {
+             SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR,
+                              "%s addr not cacheline aligned: %u\n", __func__, addr);
+             return;
+         }
+
+         if (!IS_CACHELINE_ALIGNED(size))
+         {
+             SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR,
+                              "%s size not cacheline aligned: %p\n", __func__, size);
+             return;
+         }
+
+         sasos_clean_dcache_range(addr, size);
+     }
+
 
  *
  * case1: dma 需要cacheline一致性，所以i2c dma buffer的起始地址和size都必须cacheline对齐， 32字节对齐
@@ -47,6 +87,15 @@ extern "C" {
     uint8_t name[CACHELINE_ALIGN_UP(size)]                       \
         __attribute__((aligned(CACHELINE_SIZE)))
 
+/*
+ * _Alignof(record_list_t) 编译器要求该结构体起始地址至少 4 字节对齐。
+ * sizeof(record_list_t)  结构体占用size必须4字节对齐
+ */
+#define CACHELINE_ASSERT(type) \
+        _Static_assert(_Alignof(type) >= CACHELINE_SIZE, \
+                   #type " alignment error"); \
+        _Static_assert(sizeof(type) % CACHELINE_SIZE == 0, \
+                   #type " size error")
 
 #define round_boundary(value, boundary) \
     ((__typeof__(value))((boundary) - 1))
@@ -85,6 +134,14 @@ enum {
                 printf(format "\n", ## __VA_ARGS__); \
             } \
         } while (0)
+#endif
+
+#ifndef UINT32_MAX
+#define UINT32_MAX     (0xffffffffu)
+#endif
+
+#ifndef UINTPTR_MAX
+#define UINTPTR_MAX     UINT32_MAX
 #endif
 
 #define GRAVITY 9.80665f   //单位m/s2和g之间的转换,表示地球加速度的平均值

@@ -782,6 +782,20 @@ void clean_dcache_range(const void *addr, size_t size)
     (void)addr;
     (void)size;
 #elif defined(SENSOR_HUB_APP)
+    if (!IS_CACHELINE_ALIGNED(addr))
+    {
+        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR,
+                         "%s addr not cacheline aligned: %u\n", __func__, addr);
+        return;
+    }
+
+    if (!IS_CACHELINE_ALIGNED(size))
+    {
+        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR,
+                         "%s size not cacheline aligned: %p\n", __func__, size);
+        return;
+    }
+
     sasos_clean_dcache_range(addr, size);
 #else
     (void)addr;
@@ -795,6 +809,21 @@ void invalidate_dcache_range(const void *addr, size_t size)
     (void)addr;
     (void)size;
 #elif defined(SENSOR_HUB_APP)
+
+    if (!IS_CACHELINE_ALIGNED(addr))
+    {
+        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR,
+                         "%s addr not cacheline aligned: %u\n", __func__, addr);
+        return;
+    }
+
+    if (!IS_CACHELINE_ALIGNED(size))
+    {
+        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR,
+                         "%s size not cacheline aligned: %p\n", __func__, size);
+        return;
+    }
+
     sasos_invalidate_dcache_range(addr, size);
 #else
     (void)addr;
@@ -808,6 +837,21 @@ void clean_invalidate_dcache_range(const void *addr, size_t size)
     (void)addr;
     (void)size;
 #elif defined(SENSOR_HUB_APP)
+
+    if (!IS_CACHELINE_ALIGNED(addr))
+    {
+        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR,
+                         "%s addr not cacheline aligned: %u\n", __func__, addr);
+        return;
+    }
+
+    if (!IS_CACHELINE_ALIGNED(size))
+    {
+        SENSOR_LOG_PRINT(SENSOR_LOG_LEVEL_ERROR,
+                         "%s size not cacheline aligned: %p\n", __func__, size);
+        return;
+    }
+
     sasos_clean_invalidate_dcache_range(addr, size);
 #else
     (void)addr;

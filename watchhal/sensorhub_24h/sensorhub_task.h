@@ -38,7 +38,7 @@ void wt_sync_sensor_one_day_data(uint32_t tag, void *data, uint32_t size);
 void wt_reset_sensor_oneday_data(void);
 void wt_send_oneday_sensor_data(uint32_t tag);
 void wt_send_all_oneday_sensor_data(void);
-void set_abnormal_param(uint32_t tag, void *data, uint32_t size);
+void set_abnormal_param(void *data, uint32_t size);
 void report_abnormal_data(uint32_t tag, uint32_t timestamp, uint32_t data);
 
 #endif

@@ -53,13 +53,11 @@ typedef enum {
 
 typedef struct {
     uint8_t oxygen_val;
-    uint8_t oxygen_high_thr;
-    uint8_t oxygen_low_thr;
     uint32_t oxygen_now_timestamp;
     upper_lower_value_t today_up_lower_val;
     spo2_data_details_per_hour spo2_data_details[CACHE_DATA_IN_DAYS * HOUR_DATA_IN_ONE_DAY];
     upper_lower_value_t oxygen_24_val[HOUR_DATA_IN_ONE_DAY];
-} oneday_spo2_data_t;
+} __attribute__((aligned(CACHELINE_SIZE))) oneday_spo2_data_t;
 
 extern oneday_spo2_data_t oneday_spo2_data;
 extern uint8_t oxygen_today_value_init_flag;

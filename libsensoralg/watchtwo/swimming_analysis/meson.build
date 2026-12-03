@@ -1,5 +1,3 @@
-c = meson.get_compiler('c')
-
 sources = files('swimming_analysis_algo.c')
 swimming_analysis_inc   = include_directories('../include')
 

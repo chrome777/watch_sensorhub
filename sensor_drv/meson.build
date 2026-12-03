@@ -1,3 +1,5 @@
+sensor_drv_ss = ss.source_set()
+
 acc_ss = ss.source_set()
 hr_ss = ss.source_set()
 als_ss = ss.source_set()
@@ -30,3 +32,5 @@ sensor_drv_ss.add_all(when: 'CONFIG_TEMP', if_true: temp_ss)
 sensor_drv_ss.add_all(when: 'CONFIG_UV', if_true: uv_ss)
 sensor_drv_ss.add_all(when: 'CONFIG_3IN1', if_true: _3in1_ss)
 sensor_drv_ss.add_all(when: 'CONFIG_VAD_SENSOR', if_true: vad_sensor_ss)
+
+src_ss.add_all(sensor_drv_ss)

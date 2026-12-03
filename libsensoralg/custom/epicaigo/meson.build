@@ -1,5 +1,3 @@
-c = meson.get_compiler('c')
-
 epicaigo_inc = include_directories(
   #os_platform.h
   'include',

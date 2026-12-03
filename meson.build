@@ -3,19 +3,21 @@ project('sensorhub', 'c',
   default_options: ['warning_level=3', 'buildtype=debug', 'b_staticpic=false']
 )
 
+compiler_c = meson.get_compiler('c')
+
 #eg: meson setup '-Dc_args=-DVERSION=shub-v1.0.1@33333 -DBOARD=WATCHONE' --cross-file riscv-none-elf.txt out
-build_version = meson.get_compiler('c').get_define('VERSION')
-board = meson.get_compiler('c').get_define('BOARD')
+build_version = compiler_c.get_define('VERSION')
+board = compiler_c.get_define('BOARD')
 message('build VERSION: ' + build_version + ', BOARD: ' + board)
 
-alg = meson.get_compiler('c').get_define('ALG')
+alg = compiler_c.get_define('ALG')
 message('alg='+alg)
 
 keyval = import('keyval')
 ss = import('sourceset')
 #fs = import('fs')
 
-c = meson.get_compiler('c')
+src_ss = ss.source_set()
 combined_dependencies = []
 all_inc = []
 
@@ -27,7 +29,7 @@ cfi_flags += ['-DDEBUG_ASSERT_VERBOSE']
 # especially after deep nested calls (A→A1→A2...). Critical with -ftrivial-auto-var-init=pattern.
 cfi_flags += ['-ftrivial-auto-var-init=pattern']
 
-custom_product = meson.get_compiler('c').get_define('CUSTOM_PRODUCT')
+custom_product = compiler_c.get_define('CUSTOM_PRODUCT')
 if custom_product == ''
   custom_product = 'ASRMICRO_EVB'
   message('CUSTOM_PRODUCT is undefined, use default value='+custom_product)
@@ -119,8 +121,8 @@ add_global_arguments(cfi_flags ,language : 'c')
 add_project_arguments('-Ofast', language : 'c')
 
 #####
-RAM_BASE = meson.get_compiler('c').get_define('RAM_BASE')
-RAM_SIZE = meson.get_compiler('c').get_define('RAM_SIZE')
+RAM_BASE = compiler_c.get_define('RAM_BASE')
+RAM_SIZE = compiler_c.get_define('RAM_SIZE')
 
 source_ld_script = meson.current_source_dir()/ 'sensorhub.lds'
 target_ld_script = 'sensorhub.ld'
@@ -144,12 +146,6 @@ link_args = [
 ###################
 # Collect sources #
 ###################
-component_ss = ss.source_set()
-sensor_drv_ss = ss.source_set()
-libsensoralg_ss = ss.source_set()
-rpc_ss = ss.source_set()
-hrv_ss = ss.source_set()
-watchhal_ss = ss.source_set()
 test_ss = ss.source_set()
 
 # inc is same as craneg master include dir
@@ -189,8 +185,6 @@ subdir('rpc')
 subdir('watchhal')
 subdir('test')
 
-src_ss = ss.source_set()
-
 src_ss.add(files(meson.current_build_dir() / 'version.c'))
 
 src_ss.add(files(
@@ -215,9 +209,6 @@ if board == 'CRANELB'
     'sasos/cranelb/patch/pm_layered.c'
   ))
 endif
-
-src_ss.add_all(when: 'CONFIG_24H_MONITOR', if_true: watchhal_ss)
-src_ss.add_all(sensor_drv_ss, libsensoralg_ss, rpc_ss, hrv_ss)
 
 src_ss = src_ss.apply(config_data, strict: false)
 

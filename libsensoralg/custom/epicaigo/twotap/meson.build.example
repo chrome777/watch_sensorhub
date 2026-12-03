@@ -6,12 +6,15 @@ twotap_epicaigo_internal_inc = include_directories(
   '../include',
 )
 
-libplatform_epicaigo = meson.get_compiler('c').find_library(
+libplatform_epicaigo = compiler_c.find_library(
   'platform_epicaigo',
-  dirs : meson.project_source_root() + '/sdk/libs'
+  dirs : [
+    meson.project_source_root() / 'sdk' / board.to_lower() / custom_product.to_lower() / 'libs',
+    meson.project_source_root() / 'sdk/libs'
+  ]
 )
 
-libgesture = meson.get_compiler('c').find_library(
+libgesture = compiler_c.find_library(
   'gesture',
   dirs : meson.current_source_dir() + '/lib'
 )

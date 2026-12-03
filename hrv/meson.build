@@ -23,4 +23,4 @@ hrv_service_dep = declare_dependency(
 )
 
 combined_dependencies += [hrv_service_dep]
-#all_inc += hrv_service_ss_inc
+all_inc += hrv_service_ss_inc

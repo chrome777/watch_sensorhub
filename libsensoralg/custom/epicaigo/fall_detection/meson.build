@@ -1,4 +1,3 @@
-c = meson.get_compiler('c')
 fall_detection_epicaigo_ss = files(
   'src/sensor_fall_detection_api.c'
 )
@@ -8,7 +7,7 @@ fall_detection_epicaigo_internal_inc = include_directories(
   '../include',
 )
 
-libfall_detection = meson.get_compiler('c').find_library(
+libfall_detection = compiler_c.find_library(
   'fall_detection',
   dirs : meson.current_source_dir() + '/lib'
 )

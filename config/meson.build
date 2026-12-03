@@ -1,7 +1,7 @@
 #libhr,libstatichr,,libspo2,librri,libsdnn,librr,libvp: are defined in algo' parent dir'a meson
 
 # for count total size of algo test, input by compile parameter
-use_hr_algo = meson.get_compiler('c').get_define('USE_ALGO')
+use_hr_algo = compiler_c.get_define('USE_ALGO')
 if use_hr_algo == 'ALL'
   cfi_flags += '-DCONFIG_HR_ALGO'
   cfi_flags += '-DCONFIG_SPO2_ALGO'

@@ -15,13 +15,12 @@ drv_hx3918_inc = include_directories(
   '../'
 )
 
-c = meson.get_compiler('c')
 hx3918_lib_dir_name = 'hx3918_lib/sensorhub_alg_riscv'
 
-libhx3918_hrs_hrv = c.find_library('riscv_3918_hrs_20260617_v2.3',
+libhx3918_hrs_hrv = compiler_c.find_library('riscv_3918_hrs_20260617_v2.3',
                                 dirs : meson.current_source_dir() + '/' + hx3918_lib_dir_name)
 
-libhx3918_spo2 = c.find_library('riscv_spo2_20260617_v2.6',
+libhx3918_spo2 = compiler_c.find_library('riscv_spo2_20260617_v2.6',
                                 dirs : meson.current_source_dir() + '/' + hx3918_lib_dir_name)
 
 drv_hx3918_deps = [config_dep, libhx3918_hrs_hrv, libhx3918_spo2]

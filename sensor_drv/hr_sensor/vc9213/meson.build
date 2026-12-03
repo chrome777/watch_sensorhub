@@ -12,14 +12,13 @@ drv_vc9213_inc = include_directories(
   '../'
 )
 
-c = meson.get_compiler('c')
 lib_dir = meson.current_source_dir() + '/vc9213_lib/sensorhub_alg_riscv'
 
-libhr = c.find_library('hr_H102ed20_ASR3660_NA_01', dirs : lib_dir)
-libspo2 = c.find_library('spo2_VC9213A2_int_limte_ASR3660_NA_01', dirs : lib_dir)
-libbio = c.find_library('BIO_V151_ASR3660_NA_01', dirs : lib_dir)
-libstress = c.find_library('StressEst_V107H_ASR3660_NA_01', dirs : lib_dir)
-libhrv = c.find_library('HRV6_16bit_int_ASR3660_NA_03', dirs : lib_dir)
+libhr = compiler_c.find_library('hr_H102ed20_ASR3660_NA_01', dirs : lib_dir)
+libspo2 = compiler_c.find_library('spo2_VC9213A2_int_limte_ASR3660_NA_01', dirs : lib_dir)
+libbio = compiler_c.find_library('BIO_V151_ASR3660_NA_01', dirs : lib_dir)
+libstress = compiler_c.find_library('StressEst_V107H_ASR3660_NA_01', dirs : lib_dir)
+libhrv = compiler_c.find_library('HRV6_16bit_int_ASR3660_NA_03', dirs : lib_dir)
 
 drv_vc9213_deps = [config_dep, libhr, libspo2, libbio, libstress, libhrv]
 drv_vc9213_deps += get_variable('sasos_dep', [])

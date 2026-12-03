@@ -1,3 +1,5 @@
+component_ss = ss.source_set()
+
 component_ss.add(files(
   'lv_ll.c',
   'lv_tsrb.c',
@@ -31,3 +33,4 @@ component_dep = declare_dependency(
 )
 
 combined_dependencies += [component_dep]
+all_inc += component_internal_inc

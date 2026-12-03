@@ -8,7 +8,7 @@ drv_qmc6308_inc = include_directories(
   '../'
 )
 
-libqst = meson.get_compiler('c').find_library('qst', dirs : meson.current_source_dir() + '/lib')
+libqst = compiler_c.find_library('qst', dirs : meson.current_source_dir() + '/lib')
 
 drv_qmc6308_deps = [config_dep, libqst]
 drv_qmc6308_deps += get_variable('sasos_dep', [])

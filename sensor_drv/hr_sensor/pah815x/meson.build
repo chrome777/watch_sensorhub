@@ -30,14 +30,13 @@ drv_pah815x_inc = include_directories(
   '../'
 )
 
-c = meson.get_compiler('c')
 hr_lib_dir = meson.current_source_dir() + '/pah815x_lib/sensorhub_alg_riscv'
 
-libhr = c.find_library('hrd_v6602_riscv_1226_o3', dirs : hr_lib_dir + '/HRD/V660_pre06')
-libstatichr = c.find_library('ofn_v307009#4_riscv_v0114_O3', dirs : hr_lib_dir + '/HRD/v307009')
-libspo2 = c.find_library('spo2_v703_1#1_riscv_0116_O3', dirs : hr_lib_dir + '/SPO2/v703')
-libsdnn = c.find_library('sdnn_v2035#1_riscv_0114_O3', dirs : hr_lib_dir + '/HRV/V2035')
-librr = c.find_library('rri_v3080#2_riscv_0114_O3', dirs : hr_lib_dir + '/RR/V308')
+libhr = compiler_c.find_library('hrd_v6602_riscv_1226_o3', dirs : hr_lib_dir + '/HRD/V660_pre06')
+libstatichr = compiler_c.find_library('ofn_v307009#4_riscv_v0114_O3', dirs : hr_lib_dir + '/HRD/v307009')
+libspo2 = compiler_c.find_library('spo2_v703_1#1_riscv_0116_O3', dirs : hr_lib_dir + '/SPO2/v703')
+libsdnn = compiler_c.find_library('sdnn_v2035#1_riscv_0114_O3', dirs : hr_lib_dir + '/HRV/V2035')
+librr = compiler_c.find_library('rri_v3080#2_riscv_0114_O3', dirs : hr_lib_dir + '/RR/V308')
 
 drv_pah815x_deps = [config_dep, libhr, libstatichr, libspo2, libsdnn, librr]
 drv_pah815x_deps += get_variable('sasos_dep', [])

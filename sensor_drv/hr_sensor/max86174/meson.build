@@ -12,9 +12,8 @@ drv_max86174_inc = include_directories(
   '../../gsensor/kx122',
 )
 
-c = meson.get_compiler('c')
 #hr_lib_dir = meson.current_source_dir() + '/max86174_lib/sensorhub_alg_riscv'
-#libhr = c.find_library('hrd_v6602_riscv_1226_o3', dirs : hr_lib_dir)
+#libhr = compiler_c.find_library('hrd_v6602_riscv_1226_o3', dirs : hr_lib_dir)
 
 #drv_max86174_deps = [config_dep, libhr]
 drv_max86174_deps = [config_dep]

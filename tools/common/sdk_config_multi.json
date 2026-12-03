@@ -1,0 +1,59 @@
+{
+  "sdk_target_path": "out/release",
+  "configs": [
+    {
+      "board":           "WATCHONE",
+      "custom_product":  "EPICAIGO_WATCH",
+      "build_dir":       "out/build/watchone_evb_epicaigo",
+      "opensource_components": [
+        {
+          "type": "algo",
+          "src_rel": "libsensoralg/custom/epicaigo/fall_detection"
+        },
+        {
+          "type": "algo",
+          "src_rel": "libsensoralg/custom/epicaigo/twotap"
+        },
+        {
+          "type": "rpc",
+          "src_rel": "rpc/custom"
+        },
+        {
+          "type": "sensor_drv",
+          "src_rel": "sensor_drv/msensor/qmc6308"
+        }
+      ]
+    },
+    {
+      "board":           "WATCHONE",
+      "custom_product":  "SHOKZ_WATCH",
+      "build_dir":       "out/build/watchone_evb_shokz",
+      "opensource_components": [
+        {
+          "type": "algo",
+          "src_rel": "libsensoralg/custom/epicaigo/fall_detection"
+        },
+        {
+          "type": "algo",
+          "src_rel": "libsensoralg/custom/epicaigo/twotap"
+        },
+        {
+          "type": "sensor_drv",
+          "src_rel": "sensor_drv/gsensor/lsm6dsv"
+        },
+        {
+          "type": "sensor_drv",
+          "src_rel": "sensor_drv/gsensor/kx122"
+        },
+        {
+          "type": "sensor_drv",
+          "src_rel": "sensor_drv/vadsensor/vad"
+        },
+        {
+          "type": "sensor_drv",
+          "src_rel": "sensor_drv/hr_sensor/max86174"
+        }
+      ]
+    }
+  ]
+}

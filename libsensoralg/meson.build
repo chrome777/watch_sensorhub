@@ -1,6 +1,6 @@
-c = meson.get_compiler('c')
+libsensoralg_ss = ss.source_set()
 
-# watchone and watchTwo use same algo. 
+# watchone and watchTwo use same algo.
 # watchOne master sascfg.bin need input libsensoralg_rom.json, algo code run on sram.
 # watchTwo master sascfg.bin no need input libsensoralg_rom.json, algo code run on XIP.
 
@@ -165,11 +165,12 @@ libsensoralg_ss.add(files(
 
 # (Meson requires an absolute path for find_library().)
 # libsensoralg_rom.a
-libsensoralg_rom = c.find_library('sensoralg_rom',
+libsensoralg_rom = compiler_c.find_library('sensoralg_rom',
                                   dirs : meson.current_source_dir() / sensoralg_dir_name)
 
 combined_dependencies += [libsensoralg_rom]
 
+src_ss.add_all(libsensoralg_ss)
 all_inc += include_directories(
   '.',
   'include',

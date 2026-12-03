@@ -1,4 +1,3 @@
-c = meson.get_compiler('c')
 activity_recognizer_epicaigo_ss = files(
   'src/sensor_activity_recognizer_api.c'
 )
@@ -7,12 +6,15 @@ activity_recognizer_epicaigo_internal_inc = include_directories(
   '../include',
 )
 
-libplatform_epicaigo = meson.get_compiler('c').find_library(
+libplatform_epicaigo = compiler_c.ind_library(
   'platform_epicaigo',
-  dirs : meson.project_source_root() + '/sdk/libs'
+  dirs : [
+    meson.project_source_root() / 'sdk' / board.to_lower() / custom_product.to_lower() / 'libs',
+    meson.project_source_root() / 'sdk/libs'
+  ]
 )
 
-libactivity_recognizer = meson.get_compiler('c').find_library(
+libactivity_recognizer = compiler_c.ind_library(
   'sleep_algo',
   dirs : meson.current_source_dir() + '/lib'
 )

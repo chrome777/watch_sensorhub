@@ -3,19 +3,21 @@ project('sensorhub', 'c',
   default_options: ['warning_level=3', 'buildtype=debug', 'b_staticpic=false']
 )
 
+compiler_c = meson.get_compiler('c')
+
 #eg: meson setup '-Dc_args=-DVERSION=shub-v1.0.1@33333 -DBOARD=WATCHONE' --cross-file riscv-none-elf.txt out
-build_version = meson.get_compiler('c').get_define('VERSION')
-board = meson.get_compiler('c').get_define('BOARD')
+build_version = compiler_c.get_define('VERSION')
+board = compiler_c.get_define('BOARD')
 message('build VERSION: ' + build_version + ', BOARD: ' + board)
 
-alg = meson.get_compiler('c').get_define('ALG')
+alg = compiler_c.get_define('ALG')
 message('alg='+alg)
 
 keyval = import('keyval')
 ss = import('sourceset')
 #fs = import('fs')
 
-c = meson.get_compiler('c')
+src_ss = ss.source_set()
 combined_dependencies = []
 all_inc = []
 
@@ -27,7 +29,7 @@ cfi_flags += ['-DDEBUG_ASSERT_VERBOSE']
 # especially after deep nested calls (A→A1→A2...). Critical with -ftrivial-auto-var-init=pattern.
 cfi_flags += ['-ftrivial-auto-var-init=pattern']
 
-custom_product = meson.get_compiler('c').get_define('CUSTOM_PRODUCT')
+custom_product = compiler_c.get_define('CUSTOM_PRODUCT')
 if custom_product == ''
   custom_product = 'ASRMICRO_EVB'
   message('CUSTOM_PRODUCT is undefined, use default value='+custom_product)
@@ -114,8 +116,8 @@ add_global_arguments(cfi_flags ,language : 'c')
 add_project_arguments('-Ofast', language : 'c')
 
 #####
-RAM_BASE = meson.get_compiler('c').get_define('RAM_BASE')
-RAM_SIZE = meson.get_compiler('c').get_define('RAM_SIZE')
+RAM_BASE = compiler_c.get_define('RAM_BASE')
+RAM_SIZE = compiler_c.get_define('RAM_SIZE')
 
 source_ld_script = meson.current_source_dir() / 'sensorhub.lds'
 target_ld_script = 'sensorhub.ld'
@@ -150,6 +152,7 @@ inc = include_directories(
   'sdk/include/component/include',
   'sdk/include/interface',
   'sdk/include/libsensoralg',
+  'sdk/include/libsensoralg/include',
   'sdk/include/rpc/include',
   'sdk/include/sasos',
   'sdk/include/sasos/sasos',
@@ -178,45 +181,22 @@ combined_dependencies += [config_dep]
 #all_inc += [inc]
 #all_inc += [board_inc]
 
-src_ss = ss.source_set()
-
 src_ss.add(files(meson.current_build_dir() / 'version.c'))
 
 # (Meson requires an absolute path for find_library().)
-subdir('custom')
+#subdir(config_dir_name)
+custom_dir_name = 'custom/' + board.to_lower() + '/' + custom_product.to_lower()
+subdir(custom_dir_name)
 
 src_ss = src_ss.apply(config_data, strict: false)
 
-find_prog = find_program('find', required: false)
-if find_prog.found()
-  obj_files_cmd = run_command('find', meson.current_source_dir() / 'sdk/objs', '-name', '*.o', check: true)
-  obj_files = obj_files_cmd.stdout().strip().split('\n')
-
-  # Discover all *.a in sdk/libs and add them via find_library so they
-  # land inside Meson's --start-group/--end-group together with the
-  # custom algo deps. This lets the linker resolve mutual references
-  # between sdk objs, sdk prebuilt libs, and custom algo libs.
-  lib_files_cmd = run_command('find', meson.current_source_dir() / 'sdk/libs',
-                              '-maxdepth', '1', '-name', '*.a', check: true)
-  sdk_lib_paths = lib_files_cmd.stdout().strip().split('\n')
-  sdk_lib_dir   = meson.current_source_dir() / 'sdk/libs'
-
-  foreach p : sdk_lib_paths
-    if p != ''
-      # basename: /abs/path/libfoo_bar.a -> libfoo_bar.a
-      basename = p.split('/')[-1]
-      # strip 'lib' prefix and '.a' suffix -> foo_bar
-      libname  = basename.substring(3).replace('.a', '')
-      combined_dependencies += c.find_library(libname, dirs: sdk_lib_dir)
-    endif
-  endforeach
-else
-  obj_files = []
-endif
+sdk_objs = []
+target_custom_subdir = 'sdk' / board.to_lower() / custom_product.to_lower()
+subdir(target_custom_subdir)
 
 sensorhub_elf = executable('sensorhub.elf',
   src_ss.sources(),
-  objects: obj_files,
+  objects: sdk_objs,
   include_directories : all_inc,
   dependencies : combined_dependencies,
   link_args : link_args

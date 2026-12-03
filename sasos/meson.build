@@ -8,7 +8,7 @@ sasos_inc = include_directories('.',
 
 # (Meson requires an absolute path for find_library().)
 # libsasos.a
-libsasos = meson.get_compiler('c').find_library('sasos',
+libsasos = compiler_c.find_library('sasos',
                           dirs : meson.current_source_dir() / sasos_dir_name)
 
 sasos_dep = declare_dependency(

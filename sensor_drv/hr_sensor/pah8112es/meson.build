@@ -27,16 +27,15 @@ drv_pah8112es_inc = include_directories(
   '../'
 )
 
-c = meson.get_compiler('c')
 hr_lib_dir = meson.current_source_dir() + '/pah8112es_lib/sensorhub_alg_riscv'
 
-libhr = c.find_library('hrd_v5601p04_6_riscv_Ofast_stack', dirs : hr_lib_dir + '/HR/v5601')
-libstatichr = c.find_library('ofn_v307009_4_riscv_Ofast_stack', dirs : hr_lib_dir + '/HR/v307009')
-libspo2 = c.find_library('spo2_v701_0_2_riscv_Ofast_stack', dirs : hr_lib_dir + '/SPO2/v701')
-librri = c.find_library('rri_v3022_4_riscv_Ofast_stack', dirs : hr_lib_dir + '/RRI/v3022')
-libsdnn = c.find_library('sdnn_v6033_0_riscv_Ofast_stack', dirs : hr_lib_dir + '/HRV/V6033')
-librr = c.find_library('rr_13_21_7_riscv_Ofast_stack', dirs : hr_lib_dir + '/RR/V13_21')
-libvp = c.find_library('bp_v301_5_riscv_Ofast_stack', dirs : hr_lib_dir + '/PIVP/v300')
+libhr = compiler_c.find_library('hrd_v5601p04_6_riscv_Ofast_stack', dirs : hr_lib_dir + '/HR/v5601')
+libstatichr = compiler_c.find_library('ofn_v307009_4_riscv_Ofast_stack', dirs : hr_lib_dir + '/HR/v307009')
+libspo2 = compiler_c.find_library('spo2_v701_0_2_riscv_Ofast_stack', dirs : hr_lib_dir + '/SPO2/v701')
+librri = compiler_c.find_library('rri_v3022_4_riscv_Ofast_stack', dirs : hr_lib_dir + '/RRI/v3022')
+libsdnn = compiler_c.find_library('sdnn_v6033_0_riscv_Ofast_stack', dirs : hr_lib_dir + '/HRV/V6033')
+librr = compiler_c.find_library('rr_13_21_7_riscv_Ofast_stack', dirs : hr_lib_dir + '/RR/V13_21')
+libvp = compiler_c.find_library('bp_v301_5_riscv_Ofast_stack', dirs : hr_lib_dir + '/PIVP/v300')
 
 drv_pah8112es_deps = [config_dep, libhr, libstatichr, libspo2, librri, libsdnn, librr, libvp]
 drv_pah8112es_deps += get_variable('sasos_dep', [])

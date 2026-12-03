@@ -7,7 +7,7 @@ twotap_epicaigo_internal_inc = include_directories(
   '../include',
 )
 
-libgesture = meson.get_compiler('c').find_library(
+libgesture = compiler_c.find_library(
   'gesture',
   dirs : meson.current_source_dir() + '/lib')
 
